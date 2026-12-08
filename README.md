@@ -62,31 +62,37 @@ Instead of asking you to set up external API credentials, the widget reads from 
 * **KDE PIM Addons** (`kdepim-addons`)
 * *(Optional)* `akonadi-calendar-tools` (fallback CLI support)
 
-### 1. Clone the Repository
-```bash
-git clone https://github.com/malek1303/plasma-merkuro-calendar.git
-cd plasma-merkuro-calendar
-```
+### Option A: Download `.plasmoid` (No Git Required)
+1. Download the latest `io.github.malek1303.merkurocalendar-*.plasmoid` file from the [GitHub Releases](https://github.com/malek1303/plasma-merkuro-calendar/releases) page.
+2. Install it via KDE's UI (**Enter Edit Mode → Add Widgets… → Get New… → Install Widget from Local File…**) or from the terminal:
+   ```bash
+   kpackagetool6 --type Plasma/Applet --install io.github.malek1303.merkurocalendar-*.plasmoid
+   ```
 
-### 2. Install the Widget
-Run the setup script—it checks dependencies, ensures Akonadi is running, installs the widget via `kpackagetool6`, and reloads Plasma Shell:
-```bash
-./setup.sh
-# or
-make install
-```
+### Option B: Install from Source
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/malek1303/plasma-merkuro-calendar.git
+   cd plasma-merkuro-calendar
+   ```
+2. Run the setup script—it checks dependencies, ensures Akonadi is running, installs the widget via `kpackagetool6`, and reloads Plasma Shell:
+   ```bash
+   ./setup.sh
+   # or
+   make install
+   ```
 
 > **Setup flags:**
 > * `./setup.sh --no-deps` — Skip checking/installing packages with `pacman`.
 > * `./setup.sh --no-restart` — Install without restarting `plasma-plasmashell.service`.
 > * `./setup.sh --dev` (or `make dev`) — Symlink `package/` into `~/.local/share/plasma/plasmoids/` for live editing.
 
-### 3. Add to Your Desktop
+### Add to Your Desktop
 1. Right-click anywhere on your KDE desktop and select **Enter Edit Mode**.
 2. Click **Add Widgets…**.
 3. Search for **Merkuro Calendar** and drag it onto your desktop (or into a panel).
 
-### 4. Customize
+### Customize
 Right-click the widget → **Configure Merkuro Calendar…**:
 * **General:** First day of week (`System Locale`, `Sunday`, or `Monday`), auto-refresh interval, ISO week numbers, and double-click action (`Open Merkuro Calendar` vs. `Expand day agenda details`).
 * **Appearance:** Desktop background (`Standard`, `Translucent`, `Transparent`), layout orientation (`Below`, `Side-by-side`, `Grid only`), indicator style (`Title pills`, `Colored dots`, `Event count badge`), max events per cell, UI density scale, and agenda strip visibility.
