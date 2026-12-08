@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <entry name="firstDayOfWeek" type="Int">
+      <label>First day of week (-1 = System Locale, 0 = Sunday, 1 = Monday)</label>
+      <default>-1</default>
+    </entry>
+    <entry name="refreshIntervalMinutes" type="Int">
+      <label>Auto-refresh interval in minutes (0 to disable)</label>
+      <default>15</default>
+    </entry>
+    <entry name="showWeekNumbers" type="Bool">
+      <label>Show ISO week numbers column</label>
+      <default>false</default>
+    </entry>
+    <entry name="doubleClickAction" type="String">
+      <label>Action when double-clicking a day cell</label>
+      <default>openMerkuro</default>
+    </entry>
+  </group>
+
+  <group name="Appearance">
+    <entry name="backgroundStyle" type="String">
+      <label>Desktop widget background style</label>
+      <default>standard</default>
+    </entry>
+    <entry name="layoutOrientation" type="String">
+      <label>Agenda layout orientation</label>
+      <default>below</default>
+    </entry>
+    <entry name="eventIndicatorStyle" type="String">
+      <label>Event indicator style inside day cells</label>
+      <default>pills</default>
+    </entry>
+    <entry name="maxVisibleEvents" type="Int">
+      <label>Maximum visible event indicators per day cell</label>
+      <default>3</default>
+    </entry>
+    <entry name="uiDensity" type="Double">
+      <label>UI density scale factor</label>
+      <default>1.0</default>
+    </entry>
+  </group>
+
+  <group name="Calendars">
+    <entry name="disabledCalendarIds" type="StringList">
+      <label>Akonadi calendar IDs hidden from the widget</label>
+      <default></default>
+    </entry>
+  </group>
+</kcfg>

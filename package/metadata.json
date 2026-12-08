@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "malek1303"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "Monthly desktop schedule widget synced directly with Merkuro Calendar via KDE Akonadi",
+        "EnabledByDefault": true,
+        "Icon": "view-calendar",
+        "Id": "io.github.malek1303.merkurocalendar",
+        "License": "GPL-3.0-or-later",
+        "Name": "Merkuro Calendar",
+        "Version": "0.1.0",
+        "Website": "https://github.com/malek1303/plasma-merkuro-calendar"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
