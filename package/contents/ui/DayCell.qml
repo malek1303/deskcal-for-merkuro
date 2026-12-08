@@ -19,6 +19,8 @@ Rectangle {
     required property int yearNumber
     required property bool isCurrentMonth
 
+    property bool showRightDivider: true
+    property bool showBottomDivider: true
     property string eventIndicatorStyle: "pills"
     property int maxVisibleEvents: 3
     property real density: 1.0
@@ -34,26 +36,39 @@ Rectangle {
     readonly property var dayEvents: eventStore.eventsForDateKey(dateKey)
     readonly property int eventCount: dayEvents.length
 
-    // Tight vertical geometry: 13px header + 1px spacing + 12px pills -> 3 pills fit in 52px
-    readonly property int topRowHeight: Math.max(12, Math.round(13 * density))
-    readonly property int compactPillHeight: Math.max(11, Math.round(12 * density))
-    readonly property int expandedPillHeight: Math.max(20, Math.round(22 * density))
-    readonly property int pillSpacing: 1
-    readonly property int availablePillHeight: Math.max(0, height - topRowHeight - 3)
+    FontMetrics {
+        id: eventFontMetrics
+        font.pixelSize: Math.max(9, Math.round(10 * cell.density))
+    }
 
-    // Adaptive 2-line wrapping when 1-2 events have enough height (>= 24px per pill)
+    readonly property int pillSpacing: 2
+    readonly property int topRowHeight: Math.max(18, Math.round(18 * density))
+    readonly property int singleLineHeight: Math.ceil(eventFontMetrics.height) + 4
+    readonly property int twoLineHeight: Math.ceil(eventFontMetrics.height * 2.15) + 4
+    readonly property int availableEventHeight: Math.max(0, height - topRowHeight - 10)
+
+    readonly property int singleLineFitCount: Math.max(
+        0,
+        Math.floor((availableEventHeight + pillSpacing) / (singleLineHeight + pillSpacing))
+    )
     readonly property bool useTwoLinePills: eventIndicatorStyle === "pills"
         && eventCount >= 1
         && eventCount <= 2
-        && availablePillHeight >= (eventCount * Math.round(24 * density))
-    readonly property int effectivePillHeight: useTwoLinePills ? expandedPillHeight : compactPillHeight
-    readonly property int maxByHeight: useTwoLinePills
-        ? eventCount
-        : Math.max(0, Math.floor((availablePillHeight + pillSpacing) / (compactPillHeight + pillSpacing)))
+        && availableEventHeight >= (eventCount * twoLineHeight + (eventCount - 1) * pillSpacing)
 
-    readonly property int visiblePillCount: eventIndicatorStyle === "pills"
-        ? Math.min(eventCount, Math.max(1, maxVisibleEvents), maxByHeight)
-        : 0
+    readonly property int visiblePillCount: {
+        if (eventIndicatorStyle !== "pills" || eventCount === 0) {
+            return 0;
+        }
+        const cap = Math.max(1, maxVisibleEvents);
+        if (useTwoLinePills) {
+            return Math.min(eventCount, cap);
+        }
+        return Math.min(eventCount, cap, singleLineFitCount);
+    }
+
+    readonly property int maxPillHeight: useTwoLinePills ? twoLineHeight : singleLineHeight
+
     readonly property int visibleDotCount: eventIndicatorStyle === "dots"
         ? Math.min(eventCount, Math.max(1, maxVisibleEvents))
         : 0
@@ -68,38 +83,26 @@ Rectangle {
     }
 
     clip: true
-    radius: Math.max(3, Math.round(Kirigami.Units.cornerRadius * 0.75 * density))
+    radius: 0
+    border.width: 0
     color: {
         if (isSelected) {
-            return Qt.alpha(Kirigami.Theme.highlightColor, 0.18);
+            return Qt.alpha(Kirigami.Theme.highlightColor, 0.12);
         }
         if (mouseArea.containsMouse) {
-            return Qt.alpha(Kirigami.Theme.highlightColor, 0.09);
+            return Qt.alpha(Kirigami.Theme.textColor, 0.05);
         }
-        if (isCurrentMonth && eventCount > 0) {
-            return Qt.alpha(Kirigami.Theme.alternateBackgroundColor, 0.45);
-        }
-        if (isCurrentMonth) {
-            return Qt.alpha(Kirigami.Theme.alternateBackgroundColor, 0.16);
+        if (!isCurrentMonth) {
+            return Qt.alpha(Kirigami.Theme.backgroundColor, 0.35);
         }
         return "transparent";
     }
 
-    border.width: (isToday || isSelected) ? 1.5 : ((mouseArea.containsMouse || eventCount > 0) ? 1 : 0)
-    border.color: {
-        if (isToday) {
-            return Kirigami.Theme.highlightColor;
+    Behavior on color {
+        ColorAnimation {
+            duration: Kirigami.Units.shortDuration
         }
-        if (isSelected) {
-            return Qt.alpha(Kirigami.Theme.highlightColor, 0.65);
-        }
-        if (mouseArea.containsMouse) {
-            return Qt.alpha(Kirigami.Theme.textColor, 0.22);
-        }
-        return Qt.alpha(Kirigami.Theme.textColor, isCurrentMonth ? 0.12 : 0.05);
     }
-
-    opacity: isCurrentMonth ? 1.0 : 0.50
 
     PlasmaComponents.ToolTip.visible: mouseArea.containsMouse && cell.eventCount > 0
     PlasmaComponents.ToolTip.delay: Kirigami.Units.toolTipDelay
@@ -131,15 +134,45 @@ Rectangle {
         return lines.join("\n");
     }
 
+    // Refined 1px inset selection border
+    Rectangle {
+        visible: cell.isSelected
+        anchors.fill: parent
+        anchors.margins: 1
+        radius: 2
+        color: "transparent"
+        border.width: 1
+        border.color: Qt.alpha(Kirigami.Theme.highlightColor, 0.6)
+        z: 3
+    }
+
+    // Unified 1px hairline grid dividers
+    Rectangle {
+        visible: cell.showRightDivider
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.right: parent.right
+        width: 1
+        color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
+        z: 2
+    }
+
+    Rectangle {
+        visible: cell.showBottomDivider
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 1
+        color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
+        z: 2
+    }
+
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: 2
-        anchors.rightMargin: 2
-        anchors.topMargin: 1
-        anchors.bottomMargin: 1
-        spacing: 1
+        anchors.margins: 4
+        spacing: 2
 
-        // 1. Strictly 13px Top Row: day number (left) + count/+N overflow (right)
+        // Top row: circular 18x18 today badge / day number (left) + count/+N overflow (right)
         RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: cell.topRowHeight
@@ -149,23 +182,19 @@ Rectangle {
 
             Rectangle {
                 id: dayBadge
-                Layout.preferredWidth: Math.max(dayLabel.implicitWidth + 5, cell.topRowHeight)
-                Layout.preferredHeight: cell.topRowHeight
-                radius: height / 2
+                Layout.preferredWidth: Math.max(18, dayLabel.implicitWidth + 6)
+                Layout.preferredHeight: 18
+                radius: 9
                 color: cell.isToday ? Kirigami.Theme.highlightColor : "transparent"
 
                 PlasmaComponents.Label {
                     id: dayLabel
                     anchors.centerIn: parent
                     text: String(cell.dayNumber)
-                    font.pixelSize: Math.max(9, Math.round(10 * cell.density))
+                    font.pixelSize: Math.max(9.5, Math.round(10.5 * cell.density))
                     font.bold: cell.isToday || cell.isSelected
-                    color: {
-                        if (cell.isToday) {
-                            return Kirigami.Theme.highlightedTextColor;
-                        }
-                        return cell.isCurrentMonth ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor;
-                    }
+                    opacity: cell.isToday ? 1.0 : (cell.isCurrentMonth ? 0.92 : 0.4)
+                    color: cell.isToday ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                 }
             }
 
@@ -176,9 +205,9 @@ Rectangle {
             // Explicit "badge" mode
             Rectangle {
                 visible: cell.eventIndicatorStyle === "badge" && cell.eventCount > 0
-                Layout.preferredWidth: Math.max(badgeCountLabel.implicitWidth + 6, cell.topRowHeight)
-                Layout.preferredHeight: cell.topRowHeight
-                radius: height / 2
+                Layout.preferredWidth: Math.max(18, badgeCountLabel.implicitWidth + 6)
+                Layout.preferredHeight: 16
+                radius: 8
                 color: Kirigami.Theme.highlightColor
 
                 PlasmaComponents.Label {
@@ -191,25 +220,25 @@ Rectangle {
                 }
             }
 
-            // Subtle +N overflow label on the same 13px top line
+            // Subtle +N overflow label
             PlasmaComponents.Label {
                 visible: cell.overflowCount > 0 && cell.eventIndicatorStyle !== "badge"
                 text: "+" + cell.overflowCount
-                font.pixelSize: Math.max(8, Math.round(9 * cell.density))
-                font.bold: true
+                font.pixelSize: Math.max(8.5, Math.round(9.5 * cell.density))
+                font.weight: Font.Medium
                 color: Kirigami.Theme.disabledTextColor
             }
         }
 
-        // 2. Clipped Event Pills / Dots Area
+        // Clipped Event Pills / Dots Area
         Item {
             id: eventsArea
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             visible: cell.eventCount > 0 && cell.eventIndicatorStyle !== "badge"
+            opacity: cell.isCurrentMonth ? 1.0 : 0.6
 
-            // Compact 12px single-line pills or adaptive 22px 2-line pills
             Column {
                 id: pillsColumn
                 visible: cell.eventIndicatorStyle === "pills" && cell.visiblePillCount > 0
@@ -227,32 +256,48 @@ Rectangle {
                         readonly property var ev: cell.dayEvents[index]
 
                         width: pillsColumn.width
-                        height: cell.effectivePillHeight
+                        height: Math.min(cell.maxPillHeight, Math.ceil(titleLabel.implicitHeight) + 4)
                         clip: true
-                        radius: 2
-                        color: Qt.alpha(cell.eventColorFor(pillDelegate.ev), 0.22)
+                        radius: 4
+                        color: Qt.alpha(
+                            cell.eventColorFor(pillDelegate.ev),
+                            mouseArea.containsMouse ? 0.30 : 0.22
+                        )
 
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Kirigami.Units.shortDuration
+                            }
+                        }
+
+                        // Rounded inset accent bar
                         Rectangle {
-                            id: colorBar
                             anchors.left: parent.left
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                            width: 2
+                            anchors.leftMargin: 3
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 2.5
+                            height: Math.max(6, parent.height - 6)
+                            radius: 1.5
                             color: cell.eventColorFor(pillDelegate.ev)
                         }
 
                         PlasmaComponents.Label {
-                            anchors.left: colorBar.right
-                            anchors.leftMargin: 3
+                            id: titleLabel
+                            anchors.left: parent.left
                             anchors.right: parent.right
-                            anchors.rightMargin: 1
                             anchors.verticalCenter: parent.verticalCenter
+                            leftPadding: 8
+                            rightPadding: 4
+                            topPadding: 0
+                            bottomPadding: 0
+                            verticalAlignment: Text.AlignVCenter
                             text: pillDelegate.ev ? pillDelegate.ev.title : ""
                             wrapMode: cell.useTwoLinePills ? Text.WordWrap : Text.NoWrap
                             maximumLineCount: cell.useTwoLinePills ? 2 : 1
-                            lineHeight: 0.95
+                            lineHeight: 1.05
+                            lineHeightMode: Text.ProportionalHeight
                             elide: Text.ElideRight
-                            font.pixelSize: Math.max(8.5, Math.round(9.5 * cell.density))
+                            font.pixelSize: eventFontMetrics.font.pixelSize
                             color: Kirigami.Theme.textColor
                         }
                     }
@@ -263,7 +308,7 @@ Rectangle {
             Flow {
                 visible: cell.eventIndicatorStyle === "dots" && cell.visibleDotCount > 0
                 anchors.fill: parent
-                spacing: 2
+                spacing: 3
 
                 Repeater {
                     model: cell.visibleDotCount
@@ -273,7 +318,7 @@ Rectangle {
                         required property int index
                         readonly property var ev: cell.dayEvents[index]
 
-                        width: Math.max(5, Math.round(6 * cell.density))
+                        width: Math.max(5, Math.round(6.5 * cell.density))
                         height: width
                         radius: width / 2
                         color: cell.eventColorFor(dotDelegate.ev)
@@ -282,7 +327,6 @@ Rectangle {
             }
         }
 
-        // Keep top row pinned at top when day has no visible event area
         Item {
             visible: !eventsArea.visible
             Layout.fillHeight: true

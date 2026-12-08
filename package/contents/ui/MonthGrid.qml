@@ -22,8 +22,7 @@ Item {
 
     signal dayDoubleClicked(date clickedDate)
 
-    readonly property int gridSpacing: 2
-    readonly property int headerRowHeight: Math.max(15, Math.round(16 * density))
+    readonly property int headerRowHeight: Math.max(18, Math.round(20 * density))
     readonly property int weekColumnWidth: Math.round(24 * density)
 
     readonly property int activeYear: eventStore.year > 0 ? eventStore.year : eventStore.todayDate.getFullYear()
@@ -81,15 +80,15 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: Math.max(2, monthGrid.gridSpacing)
+        spacing: 2
 
-        // Compact weekday header row (~16px height)
+        // Weekday header row
         RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: monthGrid.headerRowHeight
             Layout.minimumHeight: monthGrid.headerRowHeight
             Layout.maximumHeight: monthGrid.headerRowHeight
-            spacing: monthGrid.gridSpacing
+            spacing: 4
 
             PlasmaComponents.Label {
                 visible: monthGrid.showWeekNumbers
@@ -97,18 +96,17 @@ Item {
                 Layout.fillHeight: true
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                text: i18nc("Abbreviation for Week", "W")
-                font.pixelSize: Math.max(9, Math.round(10.5 * monthGrid.density))
-                font.bold: true
-                color: Kirigami.Theme.disabledTextColor
+                text: i18nc("Abbreviation for Week", "W").toUpperCase()
+                font.pixelSize: Math.max(9.5, Math.round(10.5 * monthGrid.density))
+                font.weight: Font.Medium
+                opacity: 0.65
+                color: Kirigami.Theme.textColor
             }
 
             Item {
                 id: weekdayHeaders
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-
-                readonly property real colWidth: Math.max(1, (width - 6 * monthGrid.gridSpacing) / 7)
 
                 Repeater {
                     model: 7
@@ -117,39 +115,37 @@ Item {
                         required property int index
                         readonly property int weekdayIndex: (monthGrid.firstDay + index) % 7
 
-                        x: Math.round(index * (weekdayHeaders.colWidth + monthGrid.gridSpacing))
+                        x: Math.round(index * weekdayHeaders.width / 7)
                         y: 0
-                        width: Math.round(weekdayHeaders.colWidth)
+                        width: Math.round((index + 1) * weekdayHeaders.width / 7) - x
                         height: weekdayHeaders.height
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
-                        text: Qt.locale().dayName(weekdayIndex, Locale.ShortFormat)
-                        font.pixelSize: Math.max(9, Math.round(10.5 * monthGrid.density))
-                        font.bold: true
-                        color: Kirigami.Theme.disabledTextColor
+                        text: Qt.locale().dayName(weekdayIndex, Locale.ShortFormat).toUpperCase()
+                        font.pixelSize: Math.max(9.5, Math.round(10.5 * monthGrid.density))
+                        font.weight: Font.Medium
+                        opacity: 0.65
+                        color: Kirigami.Theme.textColor
                     }
                 }
             }
         }
 
-        // Strictly clipped grid body: cellHeight * weekCount never exceeds gridBody.height
+        // Unified rounded hairline calendar grid
         Item {
             id: gridBody
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
 
-            readonly property int cellHeight: Math.max(
-                1,
-                Math.floor((height - (monthGrid.weekCount - 1) * monthGrid.gridSpacing) / monthGrid.weekCount)
-            )
-
             Item {
                 id: weekNumbersCol
                 visible: monthGrid.showWeekNumbers
                 anchors.top: parent.top
+                anchors.topMargin: 1
                 anchors.bottom: parent.bottom
+                anchors.bottomMargin: 1
                 anchors.left: parent.left
                 width: visible ? monthGrid.weekColumnWidth : 0
                 clip: true
@@ -163,57 +159,69 @@ Item {
                         required property var modelData
 
                         x: 0
-                        y: index * (gridBody.cellHeight + monthGrid.gridSpacing)
+                        y: Math.round(index * weekNumbersCol.height / monthGrid.weekCount)
                         width: weekNumbersCol.width
-                        height: gridBody.cellHeight
+                        height: Math.round((index + 1) * weekNumbersCol.height / monthGrid.weekCount) - y
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         text: String(weekNumLabel.modelData)
                         font.pixelSize: Math.max(9, Math.round(10 * monthGrid.density))
                         font.italic: true
-                        color: Kirigami.Theme.disabledTextColor
+                        opacity: 0.65
+                        color: Kirigami.Theme.textColor
                     }
                 }
             }
 
-            Item {
-                id: gridArea
+            Rectangle {
+                id: gridFrame
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
                 anchors.left: monthGrid.showWeekNumbers ? weekNumbersCol.right : parent.left
-                anchors.leftMargin: monthGrid.showWeekNumbers ? monthGrid.gridSpacing : 0
+                anchors.leftMargin: monthGrid.showWeekNumbers ? 4 : 0
+                radius: Kirigami.Units.cornerRadius
+                color: "transparent"
+                border.width: 1
+                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
                 clip: true
 
-                readonly property int cellWidth: Math.max(
-                    1,
-                    Math.floor((width - 6 * monthGrid.gridSpacing) / 7)
-                )
+                Item {
+                    id: gridArea
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    clip: true
 
-                Repeater {
-                    model: monthGrid.gridCells
+                    Repeater {
+                        model: monthGrid.gridCells
 
-                    delegate: DayCell {
-                        id: dayCellDelegate
-                        required property int index
-                        required property var modelData
+                        delegate: DayCell {
+                            id: dayCellDelegate
+                            required property int index
+                            required property var modelData
 
-                        x: (index % 7) * (gridArea.cellWidth + monthGrid.gridSpacing)
-                        y: Math.floor(index / 7) * (gridBody.cellHeight + monthGrid.gridSpacing)
-                        width: gridArea.cellWidth
-                        height: gridBody.cellHeight
+                            readonly property int colIndex: index % 7
+                            readonly property int rowIndex: Math.floor(index / 7)
 
-                        eventStore: monthGrid.eventStore
-                        dayNumber: dayCellDelegate.modelData.dayNumber
-                        monthNumber: dayCellDelegate.modelData.monthNumber
-                        yearNumber: dayCellDelegate.modelData.yearNumber
-                        isCurrentMonth: dayCellDelegate.modelData.isCurrent
-                        eventIndicatorStyle: monthGrid.eventIndicatorStyle
-                        maxVisibleEvents: monthGrid.maxVisibleEvents
-                        density: monthGrid.density
-                        doubleClickAction: monthGrid.doubleClickAction
+                            x: Math.round(colIndex * gridArea.width / 7)
+                            y: Math.round(rowIndex * gridArea.height / monthGrid.weekCount)
+                            width: Math.round((colIndex + 1) * gridArea.width / 7) - x
+                            height: Math.round((rowIndex + 1) * gridArea.height / monthGrid.weekCount) - y
 
-                        onDayDoubleClicked: clickedDate => monthGrid.dayDoubleClicked(clickedDate)
+                            showRightDivider: colIndex < 6
+                            showBottomDivider: rowIndex < (monthGrid.weekCount - 1)
+                            eventStore: monthGrid.eventStore
+                            dayNumber: dayCellDelegate.modelData.dayNumber
+                            monthNumber: dayCellDelegate.modelData.monthNumber
+                            yearNumber: dayCellDelegate.modelData.yearNumber
+                            isCurrentMonth: dayCellDelegate.modelData.isCurrent
+                            eventIndicatorStyle: monthGrid.eventIndicatorStyle
+                            maxVisibleEvents: monthGrid.maxVisibleEvents
+                            density: monthGrid.density
+                            doubleClickAction: monthGrid.doubleClickAction
+
+                            onDayDoubleClicked: clickedDate => monthGrid.dayDoubleClicked(clickedDate)
+                        }
                     }
                 }
             }

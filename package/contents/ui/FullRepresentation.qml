@@ -98,7 +98,7 @@ Item {
                 Layout.fillHeight: fullRoot.isSideLayout
                 Layout.preferredWidth: fullRoot.isSideLayout ? 1 : 0
                 Layout.preferredHeight: fullRoot.isSideLayout ? 0 : 1
-                color: Qt.alpha(Kirigami.Theme.textColor, 0.14)
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.1)
             }
 
             // Sleek single-line collapsed selected-day bar (click to expand full agenda)
@@ -107,18 +107,26 @@ Item {
                 z: 2
                 visible: fullRoot.showCollapsedStrip
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.round(22 * fullRoot.uiDensity)
-                Layout.minimumHeight: Math.round(22 * fullRoot.uiDensity)
-                Layout.maximumHeight: Math.round(22 * fullRoot.uiDensity)
-                radius: Math.round(Kirigami.Units.cornerRadius * 0.75)
+                Layout.preferredHeight: Math.round(24 * fullRoot.uiDensity)
+                Layout.minimumHeight: Math.round(24 * fullRoot.uiDensity)
+                Layout.maximumHeight: Math.round(24 * fullRoot.uiDensity)
+                radius: Kirigami.Units.cornerRadius
+                border.width: 1
+                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
                 color: stripMouse.containsMouse
                     ? Qt.alpha(Kirigami.Theme.alternateBackgroundColor, 0.95)
-                    : Kirigami.Theme.backgroundColor
+                    : Qt.alpha(Kirigami.Theme.alternateBackgroundColor, 0.45)
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Kirigami.Units.shortDuration
+                    }
+                }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 6
-                    anchors.rightMargin: 4
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 6
                     spacing: 6
 
                     PlasmaComponents.Label {

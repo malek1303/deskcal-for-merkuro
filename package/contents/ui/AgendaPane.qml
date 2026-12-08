@@ -45,7 +45,9 @@ Item {
     ColumnLayout {
         id: agendaLayout
         anchors.fill: parent
-        anchors.topMargin: Math.round(Kirigami.Units.smallSpacing * 0.5 * agenda.density)
+        anchors.leftMargin: 0
+        anchors.rightMargin: 0
+        anchors.topMargin: Math.round(4 * agenda.density)
         spacing: Math.max(2, Math.round(Kirigami.Units.smallSpacing * 0.6 * agenda.density))
 
         // Selected day header bar
