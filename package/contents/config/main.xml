@@ -47,7 +47,7 @@
     </entry>
     <entry name="showAgendaPane" type="Bool">
       <label>Show the selected day agenda strip</label>
-      <default>true</default>
+      <default>false</default>
     </entry>
   </group>
 

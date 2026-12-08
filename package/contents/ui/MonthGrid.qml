@@ -22,7 +22,7 @@ Item {
 
     signal dayDoubleClicked(date clickedDate)
 
-    readonly property int gridSpacing: Math.max(2, Math.round(Kirigami.Units.smallSpacing * 0.65 * density))
+    readonly property int gridSpacing: 2
     readonly property int headerRowHeight: Math.max(15, Math.round(16 * density))
     readonly property int weekColumnWidth: Math.round(24 * density)
 

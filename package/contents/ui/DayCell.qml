@@ -34,12 +34,22 @@ Rectangle {
     readonly property var dayEvents: eventStore.eventsForDateKey(dateKey)
     readonly property int eventCount: dayEvents.length
 
-    // Compact 14px top header + slim 11.5px event pills -> 3 pills fit inside ~54px cell
-    readonly property int topRowHeight: Math.max(13, Math.round(14 * density))
-    readonly property int pillHeight: Math.max(11, Math.round(11.5 * density))
+    // Tight vertical geometry: 13px header + 1px spacing + 12px pills -> 3 pills fit in 52px
+    readonly property int topRowHeight: Math.max(12, Math.round(13 * density))
+    readonly property int compactPillHeight: Math.max(11, Math.round(12 * density))
+    readonly property int expandedPillHeight: Math.max(20, Math.round(22 * density))
     readonly property int pillSpacing: 1
-    readonly property int availablePillHeight: Math.max(0, height - topRowHeight - 5)
-    readonly property int maxByHeight: Math.max(0, Math.floor((availablePillHeight + pillSpacing) / (pillHeight + pillSpacing)))
+    readonly property int availablePillHeight: Math.max(0, height - topRowHeight - 3)
+
+    // Adaptive 2-line wrapping when 1-2 events have enough height (>= 24px per pill)
+    readonly property bool useTwoLinePills: eventIndicatorStyle === "pills"
+        && eventCount >= 1
+        && eventCount <= 2
+        && availablePillHeight >= (eventCount * Math.round(24 * density))
+    readonly property int effectivePillHeight: useTwoLinePills ? expandedPillHeight : compactPillHeight
+    readonly property int maxByHeight: useTwoLinePills
+        ? eventCount
+        : Math.max(0, Math.floor((availablePillHeight + pillSpacing) / (compactPillHeight + pillSpacing)))
 
     readonly property int visiblePillCount: eventIndicatorStyle === "pills"
         ? Math.min(eventCount, Math.max(1, maxVisibleEvents), maxByHeight)
@@ -91,6 +101,12 @@ Rectangle {
 
     opacity: isCurrentMonth ? 1.0 : 0.50
 
+    PlasmaComponents.ToolTip.visible: mouseArea.containsMouse && cell.eventCount > 0
+    PlasmaComponents.ToolTip.delay: Kirigami.Units.toolTipDelay
+    PlasmaComponents.ToolTip.text: (mouseArea.containsMouse && cell.eventCount > 0)
+        ? cell.buildTooltipText()
+        : ""
+
     function eventColorFor(ev) {
         if (ev && ev.color && String(ev.color).length > 0) {
             return ev.color;
@@ -98,15 +114,32 @@ Rectangle {
         return Kirigami.Theme.highlightColor;
     }
 
+    function buildTooltipText() {
+        const lines = [cellDate.toLocaleDateString(Qt.locale(), Locale.LongFormat)];
+        for (let i = 0; i < dayEvents.length; ++i) {
+            const ev = dayEvents[i];
+            if (!ev) {
+                continue;
+            }
+            const timeRange = eventStore.formatTimeRange(ev);
+            let line = "• " + (timeRange ? (timeRange + "  ") : "") + ev.title;
+            if (ev.location) {
+                line += " (" + ev.location + ")";
+            }
+            lines.push(line);
+        }
+        return lines.join("\n");
+    }
+
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: 3
-        anchors.rightMargin: 3
-        anchors.topMargin: 2
-        anchors.bottomMargin: 2
+        anchors.leftMargin: 2
+        anchors.rightMargin: 2
+        anchors.topMargin: 1
+        anchors.bottomMargin: 1
         spacing: 1
 
-        // 1. Compact 14px Top Header Row: day number (left) + count/+N overflow (right)
+        // 1. Strictly 13px Top Row: day number (left) + count/+N overflow (right)
         RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: cell.topRowHeight
@@ -116,7 +149,7 @@ Rectangle {
 
             Rectangle {
                 id: dayBadge
-                Layout.preferredWidth: Math.max(dayLabel.implicitWidth + 6, cell.topRowHeight)
+                Layout.preferredWidth: Math.max(dayLabel.implicitWidth + 5, cell.topRowHeight)
                 Layout.preferredHeight: cell.topRowHeight
                 radius: height / 2
                 color: cell.isToday ? Kirigami.Theme.highlightColor : "transparent"
@@ -125,7 +158,7 @@ Rectangle {
                     id: dayLabel
                     anchors.centerIn: parent
                     text: String(cell.dayNumber)
-                    font.pixelSize: Math.max(9, Math.round(10.5 * cell.density))
+                    font.pixelSize: Math.max(9, Math.round(10 * cell.density))
                     font.bold: cell.isToday || cell.isSelected
                     color: {
                         if (cell.isToday) {
@@ -158,7 +191,7 @@ Rectangle {
                 }
             }
 
-            // Subtle +N overflow label on the same 14px top line
+            // Subtle +N overflow label on the same 13px top line
             PlasmaComponents.Label {
                 visible: cell.overflowCount > 0 && cell.eventIndicatorStyle !== "badge"
                 text: "+" + cell.overflowCount
@@ -176,7 +209,7 @@ Rectangle {
             clip: true
             visible: cell.eventCount > 0 && cell.eventIndicatorStyle !== "badge"
 
-            // Slim 11-12px event pills
+            // Compact 12px single-line pills or adaptive 22px 2-line pills
             Column {
                 id: pillsColumn
                 visible: cell.eventIndicatorStyle === "pills" && cell.visiblePillCount > 0
@@ -194,7 +227,7 @@ Rectangle {
                         readonly property var ev: cell.dayEvents[index]
 
                         width: pillsColumn.width
-                        height: cell.pillHeight
+                        height: cell.effectivePillHeight
                         clip: true
                         radius: 2
                         color: Qt.alpha(cell.eventColorFor(pillDelegate.ev), 0.22)
@@ -205,7 +238,6 @@ Rectangle {
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
                             width: 2
-                            radius: 1
                             color: cell.eventColorFor(pillDelegate.ev)
                         }
 
@@ -213,11 +245,13 @@ Rectangle {
                             anchors.left: colorBar.right
                             anchors.leftMargin: 3
                             anchors.right: parent.right
-                            anchors.rightMargin: 2
+                            anchors.rightMargin: 1
                             anchors.verticalCenter: parent.verticalCenter
                             text: pillDelegate.ev ? pillDelegate.ev.title : ""
+                            wrapMode: cell.useTwoLinePills ? Text.WordWrap : Text.NoWrap
+                            maximumLineCount: cell.useTwoLinePills ? 2 : 1
+                            lineHeight: 0.95
                             elide: Text.ElideRight
-                            maximumLineCount: 1
                             font.pixelSize: Math.max(8.5, Math.round(9.5 * cell.density))
                             color: Kirigami.Theme.textColor
                         }
