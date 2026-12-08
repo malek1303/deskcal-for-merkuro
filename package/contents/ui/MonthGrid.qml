@@ -25,6 +25,7 @@ ColumnLayout {
     readonly property int gridSpacing: Math.max(2, Math.round(Kirigami.Units.smallSpacing * density))
     readonly property int weekColumnWidth: Math.round(28 * density)
 
+    clip: true
     spacing: gridSpacing
 
     // Weekday header row
@@ -70,12 +71,14 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
+        clip: true
         spacing: monthGrid.gridSpacing
 
         ColumnLayout {
             visible: monthGrid.showWeekNumbers
             Layout.preferredWidth: monthGrid.weekColumnWidth
             Layout.fillHeight: true
+            clip: true
             spacing: monthGrid.gridSpacing
 
             Repeater {
@@ -84,8 +87,11 @@ ColumnLayout {
                 delegate: Item {
                     id: weekItem
                     required property var modelData
+                    implicitWidth: 0
+                    implicitHeight: 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    clip: true
 
                     PlasmaComponents.Label {
                         anchors.centerIn: parent
@@ -102,6 +108,7 @@ ColumnLayout {
             id: dayCellsGrid
             Layout.fillWidth: true
             Layout.fillHeight: true
+            clip: true
             columns: 7
             rows: 6
             columnSpacing: monthGrid.gridSpacing
@@ -117,10 +124,15 @@ ColumnLayout {
                     required property int yearNumber
                     required property bool isCurrent
 
+                    implicitWidth: 0
+                    implicitHeight: 0
+                    Layout.minimumWidth: 0
+                    Layout.minimumHeight: 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: 1
+                    clip: true
 
                     DayCell {
                         anchors.fill: parent

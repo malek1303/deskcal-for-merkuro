@@ -27,13 +27,13 @@ Item {
     readonly property bool isGridOnly: layoutOrientation === "gridOnly"
     readonly property bool showAgenda: !isGridOnly || expandedAgendaDrawer
 
-    implicitWidth: Math.round(Kirigami.Units.gridUnit * 32 * uiDensity)
-    implicitHeight: Math.round(Kirigami.Units.gridUnit * 28 * uiDensity)
+    implicitWidth: Math.round(Kirigami.Units.gridUnit * 44 * uiDensity)
+    implicitHeight: Math.round(Kirigami.Units.gridUnit * 32 * uiDensity)
 
-    Layout.minimumWidth: Math.round(Kirigami.Units.gridUnit * (isSideLayout ? 34 : 24))
-    Layout.minimumHeight: Math.round(Kirigami.Units.gridUnit * (isGridOnly ? 18 : 24))
-    Layout.preferredWidth: Math.round(Kirigami.Units.gridUnit * (isSideLayout ? 46 : 32) * uiDensity)
-    Layout.preferredHeight: Math.round(Kirigami.Units.gridUnit * (isSideLayout ? 28 : 28) * uiDensity)
+    Layout.minimumWidth: Math.round(Kirigami.Units.gridUnit * (isSideLayout ? 36 : 28))
+    Layout.minimumHeight: Math.round(Kirigami.Units.gridUnit * (isGridOnly ? 20 : 24))
+    Layout.preferredWidth: implicitWidth
+    Layout.preferredHeight: implicitHeight
 
     // Subtle theme-aware translucent backdrop when user selects "translucent"
     Rectangle {
@@ -57,16 +57,16 @@ Item {
         GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            columns: fullRoot.isSideLayout && fullRoot.showAgenda ? 2 : 1
+            columns: fullRoot.isSideLayout && fullRoot.showAgenda ? 3 : 1
             rows: fullRoot.isSideLayout && fullRoot.showAgenda ? 1 : (fullRoot.showAgenda ? 3 : 1)
-            columnSpacing: Math.round(Kirigami.Units.largeSpacing * fullRoot.uiDensity)
+            columnSpacing: Math.round(Kirigami.Units.smallSpacing * 1.5 * fullRoot.uiDensity)
             rowSpacing: Math.round(Kirigami.Units.smallSpacing * fullRoot.uiDensity)
 
             MonthGrid {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredWidth: fullRoot.isSideLayout ? 65 : 100
-                Layout.preferredHeight: fullRoot.showAgenda && !fullRoot.isSideLayout ? 62 : 100
+                Layout.preferredWidth: fullRoot.isSideLayout && fullRoot.showAgenda ? 720 : 1000
+                Layout.preferredHeight: 1000
 
                 eventStore: fullRoot.eventStore
                 showWeekNumbers: fullRoot.showWeekNumbers
@@ -83,19 +83,29 @@ Item {
             }
 
             Rectangle {
-                visible: fullRoot.showAgenda && !fullRoot.isSideLayout
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
+                visible: fullRoot.showAgenda
+                Layout.fillWidth: !fullRoot.isSideLayout
+                Layout.fillHeight: fullRoot.isSideLayout
+                Layout.preferredWidth: fullRoot.isSideLayout ? 1 : 0
+                Layout.preferredHeight: fullRoot.isSideLayout ? 0 : 1
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.14)
             }
 
             AgendaPane {
+                id: agendaPane
                 visible: fullRoot.showAgenda
+                compactBottomStrip: !fullRoot.isSideLayout
+
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.preferredWidth: fullRoot.isSideLayout ? 35 : 100
-                Layout.preferredHeight: fullRoot.isSideLayout ? 100 : 38
-                Layout.minimumHeight: Math.round(Kirigami.Units.gridUnit * 7)
+                Layout.fillHeight: fullRoot.isSideLayout
+                Layout.preferredWidth: fullRoot.isSideLayout ? 280 : 1000
+                Layout.minimumWidth: fullRoot.isSideLayout ? Math.round(Kirigami.Units.gridUnit * 12) : 0
+                Layout.preferredHeight: fullRoot.isSideLayout
+                    ? 1000
+                    : Math.min(agendaPane.desiredHeight, Math.round(Kirigami.Units.gridUnit * 7 * fullRoot.uiDensity))
+                Layout.maximumHeight: fullRoot.isSideLayout
+                    ? 100000
+                    : Math.round(Kirigami.Units.gridUnit * 8 * fullRoot.uiDensity)
 
                 eventStore: fullRoot.eventStore
                 density: fullRoot.uiDensity
@@ -106,4 +116,3 @@ Item {
         }
     }
 }
-

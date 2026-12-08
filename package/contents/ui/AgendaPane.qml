@@ -16,15 +16,28 @@ ColumnLayout {
     required property EventStore eventStore
     property real density: 1.0
     property bool showCloseButton: false
+    property bool compactBottomStrip: true
 
     signal closeRequested()
 
     readonly property var selectedEvents: eventStore.eventsForDateKey(eventStore.selectedDateKey)
 
-    spacing: Math.round(Kirigami.Units.smallSpacing * density)
+    readonly property int desiredHeight: {
+        const bodyH = selectedEvents.length === 0
+            ? emptyRow.implicitHeight
+            : Math.max(eventList.contentHeight, Math.round(Kirigami.Units.gridUnit * 2.4 * density));
+        return headerRow.implicitHeight
+            + agenda.spacing
+            + bodyH
+            + Math.round(Kirigami.Units.smallSpacing * density);
+    }
+
+    clip: true
+    spacing: Math.max(2, Math.round(Kirigami.Units.smallSpacing * 0.75 * density))
 
     // Selected day header bar
     RowLayout {
+        id: headerRow
         Layout.fillWidth: true
         spacing: Math.round(Kirigami.Units.smallSpacing * agenda.density)
 
@@ -62,8 +75,40 @@ ColumnLayout {
         }
     }
 
-    // Event list
+    // Compact single-line empty state for bottom strip (zero dead space)
+    RowLayout {
+        id: emptyRow
+        visible: agenda.selectedEvents.length === 0 && agenda.compactBottomStrip
+        Layout.fillWidth: true
+        spacing: Kirigami.Units.smallSpacing
+
+        Kirigami.Icon {
+            source: "view-calendar-day"
+            Layout.preferredWidth: Kirigami.Units.iconSizes.small
+            Layout.preferredHeight: Kirigami.Units.iconSizes.small
+            opacity: 0.65
+        }
+
+        PlasmaComponents.Label {
+            Layout.fillWidth: true
+            text: i18n("No events scheduled")
+            font.pixelSize: Math.round(Kirigami.Theme.smallFont.pixelSize * agenda.density)
+            color: Kirigami.Theme.disabledTextColor
+            elide: Text.ElideRight
+        }
+
+        PlasmaComponents.ToolButton {
+            icon.name: "list-add"
+            text: i18n("Add in Merkuro")
+            display: PlasmaComponents.AbstractButton.TextBesideIcon
+            font.pixelSize: Math.round(Kirigami.Theme.smallFont.pixelSize * agenda.density)
+            onClicked: agenda.eventStore.openMerkuro()
+        }
+    }
+
+    // Scrollable event list (visible when events exist, or in tall side-by-side mode)
     PlasmaComponents.ScrollView {
+        visible: agenda.selectedEvents.length > 0 || !agenda.compactBottomStrip
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
@@ -71,14 +116,16 @@ ColumnLayout {
         ListView {
             id: eventList
             model: agenda.selectedEvents
-            spacing: Math.max(4, Math.round(Kirigami.Units.smallSpacing * agenda.density))
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            spacing: Math.max(3, Math.round(Kirigami.Units.smallSpacing * 0.75 * agenda.density))
 
             delegate: Rectangle {
                 id: itemCard
                 required property var modelData
 
                 width: eventList.width
-                implicitHeight: cardContent.implicitHeight + Math.round(Kirigami.Units.smallSpacing * 1.5 * agenda.density)
+                implicitHeight: cardContent.implicitHeight + Math.round(Kirigami.Units.smallSpacing * 1.25 * agenda.density)
                 radius: Math.round(Kirigami.Units.cornerRadius * agenda.density)
                 color: Qt.alpha(Kirigami.Theme.alternateBackgroundColor, 0.65)
                 border.width: 1
@@ -91,7 +138,7 @@ ColumnLayout {
                 RowLayout {
                     id: cardContent
                     anchors.fill: parent
-                    anchors.margins: Math.round(Kirigami.Units.smallSpacing * 0.75 * agenda.density)
+                    anchors.margins: Math.round(Kirigami.Units.smallSpacing * 0.65 * agenda.density)
                     spacing: Math.round(Kirigami.Units.smallSpacing * agenda.density)
 
                     Rectangle {
@@ -113,7 +160,7 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 text: itemCard.modelData ? itemCard.modelData.title : ""
                                 font.bold: true
-                                font.pixelSize: Math.round(Kirigami.Theme.defaultFont.pixelSize * Math.min(1.1, 0.95 * agenda.density))
+                                font.pixelSize: Math.round(Kirigami.Theme.defaultFont.pixelSize * Math.min(1.08, 0.95 * agenda.density))
                                 elide: Text.ElideRight
                                 color: Kirigami.Theme.textColor
                             }
@@ -191,7 +238,7 @@ ColumnLayout {
             Kirigami.PlaceholderMessage {
                 anchors.centerIn: parent
                 width: Math.min(parent.width - Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 18)
-                visible: agenda.selectedEvents.length === 0
+                visible: agenda.selectedEvents.length === 0 && !agenda.compactBottomStrip
                 icon.name: "view-calendar-day"
                 text: i18n("No events scheduled")
                 helpfulAction: Kirigami.Action {
@@ -203,4 +250,3 @@ ColumnLayout {
         }
     }
 }
-

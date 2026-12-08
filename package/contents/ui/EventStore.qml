@@ -22,9 +22,9 @@ Item {
     property int refreshIntervalMinutes: 15
     property var disabledCalendarIds: []
 
-    // Calendar state
-    property date todayDate: new Date()
-    property date selectedDate: new Date()
+    // Calendar state (anchored at local noon to avoid midnight DST shifts)
+    property date todayDate: normalizeDate(new Date())
+    property date selectedDate: normalizeDate(new Date())
     readonly property string selectedDateKey: formatDateKey(selectedDate)
     readonly property string todayDateKey: formatDateKey(todayDate)
 
@@ -63,15 +63,19 @@ Item {
         return n < 10 ? ("0" + n) : String(n);
     }
 
+    function formatYmd(y, m, d) {
+        return y + "-" + pad2(m) + "-" + pad2(d);
+    }
+
     function formatDateKey(d) {
         if (!d || isNaN(d.getTime())) {
             return "";
         }
-        return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+        return formatYmd(d.getFullYear(), d.getMonth() + 1, d.getDate());
     }
 
     function normalizeDate(d) {
-        return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
     }
 
     function selectDate(d) {
