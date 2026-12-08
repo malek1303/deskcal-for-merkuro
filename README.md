@@ -1,4 +1,4 @@
-# Merkuro Calendar (Plasma 6 Widget)
+# deskcal-for-merkuro
 
 ![KDE Plasma 6](https://img.shields.io/badge/KDE-Plasma%206-1d99f3?style=flat-square&logo=kde&logoColor=white)
 ![QML](https://img.shields.io/badge/UI-QML%20%2F%20Qt%206-41cd52?style=flat-square&logo=qt&logoColor=white)
@@ -6,7 +6,7 @@
 ![Akonadi](https://img.shields.io/badge/Backend-Akonadi%20%2F%20Merkuro-f67400?style=flat-square)
 ![License](https://img.shields.io/badge/License-GPL--3.0-green.svg?style=flat-square)
 
-A native **KDE Plasma 6** desktop widget (`io.github.malek1303.merkurocalendar`) that brings your **Merkuro Calendar** schedule straight onto your wallpaper—with zero Google Cloud API keys, zero OAuth logins, and zero C++ compilation.
+**deskcal-for-merkuro** (`io.github.malek1303.merkurocalendar`) is a native **KDE Plasma 6** desktop widget that brings your **Merkuro Calendar** schedule straight onto your wallpaper—with zero Google Cloud API keys, zero OAuth logins, and zero C++ compilation.
 
 Built to feel like a first-class Plasma widget, it automatically adapts to your active Plasma color scheme and translucency while displaying your real Akonadi calendars, event colors, times, and locations right on your desktop.
 
@@ -63,7 +63,7 @@ Instead of asking you to set up external API credentials, the widget reads from 
 * *(Optional)* `akonadi-calendar-tools` (fallback CLI support)
 
 ### Option A: Download `.plasmoid` (No Git Required)
-1. Download the latest `io.github.malek1303.merkurocalendar-*.plasmoid` file from the [GitHub Releases](https://github.com/malek1303/plasma-merkuro-calendar/releases) page.
+1. Download the latest `io.github.malek1303.merkurocalendar-*.plasmoid` file from the [GitHub Releases](https://github.com/malek1303/deskcal-for-merkuro/releases) page.
 2. Install it via KDE's UI (**Enter Edit Mode → Add Widgets… → Get New… → Install Widget from Local File…**) or from the terminal:
    ```bash
    kpackagetool6 --type Plasma/Applet --install io.github.malek1303.merkurocalendar-*.plasmoid
@@ -72,8 +72,8 @@ Instead of asking you to set up external API credentials, the widget reads from 
 ### Option B: Install from Source
 1. Clone the repository:
    ```bash
-   git clone https://github.com/malek1303/plasma-merkuro-calendar.git
-   cd plasma-merkuro-calendar
+   git clone https://github.com/malek1303/deskcal-for-merkuro.git
+   cd deskcal-for-merkuro
    ```
 2. Run the setup script—it checks dependencies, ensures Akonadi is running, installs the widget via `kpackagetool6`, and reloads Plasma Shell:
    ```bash
@@ -135,7 +135,7 @@ make uninstall
 ## Repository Structure
 
 ```text
-plasma-merkuro-calendar/
+deskcal-for-merkuro/
 ├── LICENSE
 ├── Makefile                                 # install, dev, update, test, lint, preview, uninstall
 ├── README.md

@@ -14,7 +14,7 @@
         "License": "GPL-3.0-or-later",
         "Name": "Merkuro Calendar",
         "Version": "0.1.0",
-        "Website": "https://github.com/malek1303/plasma-merkuro-calendar"
+        "Website": "https://github.com/malek1303/deskcal-for-merkuro"
     },
     "X-Plasma-API-Minimum-Version": "6.0"
 }
