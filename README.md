@@ -14,7 +14,11 @@ Built to feel like a first-class Plasma widget, it automatically adapts to your 
 
 ## Screenshots
 
-| Compact Month View (Default) | Expanded Bottom Agenda |
+**Pinned on KDE Plasma 6 Desktop**
+
+![Pinned on KDE Plasma 6 Desktop](docs/screenshots/Screenshot_20261209_011524.png)
+
+| Compact Month View | Expanded Bottom Agenda |
 | :---: | :---: |
 | ![Compact Month View](docs/screenshots/month-view.png) | ![Expanded Bottom Agenda](docs/screenshots/agenda-expanded.png) |
 
