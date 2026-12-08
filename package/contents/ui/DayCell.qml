@@ -41,33 +41,22 @@ Rectangle {
         font.pixelSize: Math.max(9, Math.round(10 * cell.density))
     }
 
-    readonly property int pillSpacing: 2
-    readonly property int topRowHeight: Math.max(18, Math.round(18 * density))
-    readonly property int singleLineHeight: Math.ceil(eventFontMetrics.height) + 4
-    readonly property int twoLineHeight: Math.ceil(eventFontMetrics.height * 2.15) + 4
-    readonly property int availableEventHeight: Math.max(0, height - topRowHeight - 10)
+    readonly property int pillSpacing: 1
+    readonly property int topRowHeight: 15
+    readonly property int availableEventHeight: Math.max(0, height - 4 - topRowHeight - 1)
+    readonly property int pillHeight: Math.min(16, Math.max(12, Math.floor((availableEventHeight - 2 * pillSpacing) / 3)))
+    readonly property int maxFittingPills: availableEventHeight <= 0
+        ? 0
+        : Math.max(3, Math.floor((availableEventHeight + pillSpacing) / (pillHeight + pillSpacing)))
+    readonly property int singleEventTwoLineHeight: Math.ceil(eventFontMetrics.height * 2.1) + 4
 
-    readonly property int singleLineFitCount: Math.max(
-        0,
-        Math.floor((availableEventHeight + pillSpacing) / (singleLineHeight + pillSpacing))
-    )
     readonly property bool useTwoLinePills: eventIndicatorStyle === "pills"
-        && eventCount >= 1
-        && eventCount <= 2
-        && availableEventHeight >= (eventCount * twoLineHeight + (eventCount - 1) * pillSpacing)
+        && eventCount === 1
+        && availableEventHeight >= singleEventTwoLineHeight
 
-    readonly property int visiblePillCount: {
-        if (eventIndicatorStyle !== "pills" || eventCount === 0) {
-            return 0;
-        }
-        const cap = Math.max(1, maxVisibleEvents);
-        if (useTwoLinePills) {
-            return Math.min(eventCount, cap);
-        }
-        return Math.min(eventCount, cap, singleLineFitCount);
-    }
-
-    readonly property int maxPillHeight: useTwoLinePills ? twoLineHeight : singleLineHeight
+    readonly property int visiblePillCount: eventIndicatorStyle === "pills"
+        ? Math.min(eventCount, Math.max(3, maxVisibleEvents), maxFittingPills)
+        : 0
 
     readonly property int visibleDotCount: eventIndicatorStyle === "dots"
         ? Math.min(eventCount, Math.max(1, maxVisibleEvents))
@@ -169,10 +158,13 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 4
-        spacing: 2
+        anchors.topMargin: 2
+        anchors.bottomMargin: 2
+        anchors.leftMargin: 3
+        anchors.rightMargin: 3
+        spacing: 1
 
-        // Top row: circular 18x18 today badge / day number (left) + count/+N overflow (right)
+        // Top row: circular 15x15 today badge / day number (left) + count/+N overflow (right)
         RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: cell.topRowHeight
@@ -182,16 +174,16 @@ Rectangle {
 
             Rectangle {
                 id: dayBadge
-                Layout.preferredWidth: Math.max(18, dayLabel.implicitWidth + 6)
-                Layout.preferredHeight: 18
-                radius: 9
+                Layout.preferredWidth: Math.max(15, dayLabel.implicitWidth + 5)
+                Layout.preferredHeight: 15
+                radius: 7.5
                 color: cell.isToday ? Kirigami.Theme.highlightColor : "transparent"
 
                 PlasmaComponents.Label {
                     id: dayLabel
                     anchors.centerIn: parent
                     text: String(cell.dayNumber)
-                    font.pixelSize: Math.max(9.5, Math.round(10.5 * cell.density))
+                    font.pixelSize: 10
                     font.bold: cell.isToday || cell.isSelected
                     opacity: cell.isToday ? 1.0 : (cell.isCurrentMonth ? 0.92 : 0.4)
                     color: cell.isToday ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
@@ -205,16 +197,16 @@ Rectangle {
             // Explicit "badge" mode
             Rectangle {
                 visible: cell.eventIndicatorStyle === "badge" && cell.eventCount > 0
-                Layout.preferredWidth: Math.max(18, badgeCountLabel.implicitWidth + 6)
-                Layout.preferredHeight: 16
-                radius: 8
+                Layout.preferredWidth: Math.max(15, badgeCountLabel.implicitWidth + 5)
+                Layout.preferredHeight: 15
+                radius: 7.5
                 color: Kirigami.Theme.highlightColor
 
                 PlasmaComponents.Label {
                     id: badgeCountLabel
                     anchors.centerIn: parent
                     text: String(cell.eventCount)
-                    font.pixelSize: Math.max(8, Math.round(9 * cell.density))
+                    font.pixelSize: 9
                     font.bold: true
                     color: Kirigami.Theme.highlightedTextColor
                 }
@@ -224,7 +216,7 @@ Rectangle {
             PlasmaComponents.Label {
                 visible: cell.overflowCount > 0 && cell.eventIndicatorStyle !== "badge"
                 text: "+" + cell.overflowCount
-                font.pixelSize: Math.max(8.5, Math.round(9.5 * cell.density))
+                font.pixelSize: 9
                 font.weight: Font.Medium
                 color: Kirigami.Theme.disabledTextColor
             }
@@ -256,9 +248,11 @@ Rectangle {
                         readonly property var ev: cell.dayEvents[index]
 
                         width: pillsColumn.width
-                        height: Math.min(cell.maxPillHeight, Math.ceil(titleLabel.implicitHeight) + 4)
+                        height: cell.useTwoLinePills
+                            ? cell.singleEventTwoLineHeight
+                            : cell.pillHeight
                         clip: true
-                        radius: 4
+                        radius: 3
                         color: Qt.alpha(
                             cell.eventColorFor(pillDelegate.ev),
                             mouseArea.containsMouse ? 0.30 : 0.22
@@ -275,19 +269,17 @@ Rectangle {
                             anchors.left: parent.left
                             anchors.leftMargin: 3
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 2.5
-                            height: Math.max(6, parent.height - 6)
-                            radius: 1.5
+                            width: 2
+                            height: Math.max(6, parent.height - 4)
+                            radius: 1
                             color: cell.eventColorFor(pillDelegate.ev)
                         }
 
                         PlasmaComponents.Label {
                             id: titleLabel
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            leftPadding: 8
-                            rightPadding: 4
+                            anchors.fill: parent
+                            leftPadding: 7
+                            rightPadding: 3
                             topPadding: 0
                             bottomPadding: 0
                             verticalAlignment: Text.AlignVCenter
@@ -297,7 +289,9 @@ Rectangle {
                             lineHeight: 1.05
                             lineHeightMode: Text.ProportionalHeight
                             elide: Text.ElideRight
-                            font.pixelSize: eventFontMetrics.font.pixelSize
+                            font.pixelSize: cell.useTwoLinePills
+                                ? eventFontMetrics.font.pixelSize
+                                : Math.max(8.5, Math.min(10, Math.floor(cell.pillHeight - 3)))
                             color: Kirigami.Theme.textColor
                         }
                     }

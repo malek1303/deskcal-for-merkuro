@@ -33,11 +33,11 @@ Item {
     readonly property bool showCollapsedStrip: !isSideLayout && !isGridOnly && !showAgenda
     readonly property var selectedDayEvents: eventStore.eventsForDateKey(eventStore.selectedDateKey)
 
-    implicitWidth: Math.round(Kirigami.Units.gridUnit * 38 * uiDensity)
-    implicitHeight: Math.round(Kirigami.Units.gridUnit * 25 * uiDensity)
+    implicitWidth: Math.round(580 * uiDensity)
+    implicitHeight: Math.round(430 * uiDensity)
 
     Layout.minimumWidth: Math.round(Kirigami.Units.gridUnit * (isSideLayout ? 30 : 24))
-    Layout.minimumHeight: Math.round(Kirigami.Units.gridUnit * (showAgenda ? 20 : 16))
+    Layout.minimumHeight: 380
     Layout.preferredWidth: implicitWidth
     Layout.preferredHeight: implicitHeight
 
@@ -51,8 +51,11 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Math.round(Kirigami.Units.smallSpacing * fullRoot.uiDensity)
-        spacing: Math.max(2, Math.round(Kirigami.Units.smallSpacing * 0.75 * fullRoot.uiDensity))
+        anchors.topMargin: 4
+        anchors.bottomMargin: 4
+        anchors.leftMargin: 6
+        anchors.rightMargin: 6
+        spacing: 3
 
         CalendarHeader {
             Layout.fillWidth: true

@@ -22,7 +22,7 @@ Item {
 
     signal dayDoubleClicked(date clickedDate)
 
-    readonly property int headerRowHeight: Math.max(18, Math.round(20 * density))
+    readonly property int headerRowHeight: 18
     readonly property int weekColumnWidth: Math.round(24 * density)
 
     readonly property int activeYear: eventStore.year > 0 ? eventStore.year : eventStore.todayDate.getFullYear()
@@ -80,7 +80,7 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 2
+        spacing: 1
 
         // Weekday header row
         RowLayout {

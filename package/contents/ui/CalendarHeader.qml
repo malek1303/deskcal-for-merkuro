@@ -19,7 +19,8 @@ RowLayout {
 
     signal toggleAgendaRequested()
 
-    Layout.maximumHeight: Math.round(30 * density)
+    Layout.preferredHeight: 30
+    Layout.maximumHeight: 30
     spacing: 2
 
     Kirigami.Heading {
