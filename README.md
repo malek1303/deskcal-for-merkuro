@@ -12,13 +12,25 @@ Built to feel like a first-class Plasma widget, it automatically adapts to your 
 
 ---
 
+## Screenshots
+
+| Compact Month View (Default) | Expanded Bottom Agenda |
+| :---: | :---: |
+| ![Compact Month View](docs/screenshots/month-view.png) | ![Expanded Bottom Agenda](docs/screenshots/agenda-expanded.png) |
+
+**Side-by-Side Agenda Layout**
+
+![Side-by-Side Agenda Layout](docs/screenshots/side-by-side.png)
+
+---
+
 ## Features & Capabilities
 
 ### 1. Monthly Desktop Grid Built for Readability
 * **Smart 5- or 6-Week Layout:** Automatically renders 5 rows when a month fits (giving cells 20% more vertical space) and 6 rows when needed.
 * **Adaptive Event Pills:** Displays 1–2 events with 2-line wrapped titles when space permits, and automatically switches to stacked single-line pills so 3+ events stay readable inside a compact widget footprint.
 * **Three Indicator Styles:** Switch between **Title pills**, **Colored dots**, or **Event count badges** per day cell.
-* **Full Hover Tooltips:** Hover over any day with events to see the full date, complete untruncated titles, time ranges, and locations.
+* **Full Hover Tooltips:** Hover over any event pill (or `+N` overflow badge) to see the full date, complete untruncated titles, time ranges, calendar names, locations, and description excerpts.
 
 ### 2. Sleek Collapsible Day Agenda
 * **Zero Dead Space:** Defaults to a compact single-line summary bar at the bottom of the widget—click it (or the header toggle button) to expand the full scrollable day agenda.
@@ -124,6 +136,8 @@ plasma-merkuro-calendar/
 ├── setup.sh                                 # Dependency check, Akonadi start, install/--dev
 ├── update.sh                                # Git pull, unittest, kpackagetool6 --upgrade, reload
 ├── uninstall.sh                             # Clean removal & Plasma Shell reload
+├── docs/
+│   └── screenshots/                         # README widget screenshots
 ├── tests/
 │   └── test_akonadi_bridge.py               # Unit tests for Akonadi DB, ICS/RRULE, and CLI fallbacks
 └── package/
