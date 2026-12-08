@@ -44,19 +44,25 @@ Rectangle {
         if (mouseArea.containsMouse) {
             return Qt.alpha(Kirigami.Theme.highlightColor, 0.08);
         }
-        if (isCurrentMonth) {
+        if (isCurrentMonth && eventCount > 0) {
             return Qt.alpha(Kirigami.Theme.alternateBackgroundColor, 0.45);
         }
-        return Qt.alpha(Kirigami.Theme.backgroundColor, 0.25);
+        if (isCurrentMonth) {
+            return Qt.alpha(Kirigami.Theme.alternateBackgroundColor, 0.14);
+        }
+        return "transparent";
     }
 
-    border.width: isToday || isSelected ? 1.5 : 1
+    border.width: (isToday || isSelected) ? 1.5 : ((mouseArea.containsMouse || eventCount > 0) ? 1 : 0)
     border.color: {
         if (isToday) {
             return Kirigami.Theme.highlightColor;
         }
         if (isSelected) {
             return Qt.alpha(Kirigami.Theme.highlightColor, 0.65);
+        }
+        if (mouseArea.containsMouse) {
+            return Qt.alpha(Kirigami.Theme.textColor, 0.22);
         }
         return Qt.alpha(Kirigami.Theme.textColor, isCurrentMonth ? 0.12 : 0.05);
     }
@@ -133,7 +139,7 @@ Rectangle {
             spacing: Math.max(1, Math.round(2 * cell.density))
 
             Repeater {
-                model: cell.visibleCount
+                model: cell.eventCount > 0 ? cell.visibleCount : 0
 
                 delegate: Rectangle {
                     id: pillDelegate
@@ -194,16 +200,17 @@ Rectangle {
             spacing: Math.round(3 * cell.density)
 
             Repeater {
-                model: cell.visibleCount
+                model: cell.eventCount > 0 ? cell.visibleCount : 0
 
                 delegate: Rectangle {
+                    id: dotDelegate
                     required property int index
                     readonly property var ev: cell.dayEvents[index]
 
                     width: Math.round(7 * cell.density)
                     height: width
                     radius: width / 2
-                    color: cell.eventColorFor(ev)
+                    color: cell.eventColorFor(dotDelegate.ev)
                 }
             }
 

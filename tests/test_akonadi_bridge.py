@@ -7,6 +7,7 @@ import io
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -18,31 +19,229 @@ if str(SCRIPTS_DIR) not in sys.path:
 import akonadi_bridge  # noqa: E402
 
 
-class TestAkonadiBridgeMissingBinary(unittest.TestCase):
+class TestAkonadiBridgeMissingBackends(unittest.TestCase):
+    @mock.patch("akonadi_bridge.discover_local_ics_files", return_value=[])
+    @mock.patch("akonadi_bridge.list_calendars_from_akonadi_db", return_value=(False, [], ""))
     @mock.patch("akonadi_bridge.shutil.which", return_value=None)
-    def test_list_calendars_missing_binary(self, _mock_which: mock.MagicMock) -> None:
+    def test_list_calendars_missing_all_backends(
+        self,
+        _mock_which: mock.MagicMock,
+        _mock_db: mock.MagicMock,
+        _mock_ics: mock.MagicMock,
+    ) -> None:
         result = akonadi_bridge.list_calendars()
         self.assertFalse(result["available"])
+        self.assertEqual(result["backend"], "none")
         self.assertEqual(result["calendars"], [])
-        self.assertIn("konsolekalendar", result["reason"])
+        self.assertIn("Akonadi", result["reason"])
 
+    @mock.patch("akonadi_bridge.discover_local_ics_files", return_value=[])
+    @mock.patch("akonadi_bridge.fetch_events_from_akonadi_db", return_value=None)
     @mock.patch("akonadi_bridge.shutil.which", return_value=None)
-    def test_fetch_events_missing_binary(self, _mock_which: mock.MagicMock) -> None:
+    def test_fetch_events_missing_all_backends(
+        self,
+        _mock_which: mock.MagicMock,
+        _mock_db: mock.MagicMock,
+        _mock_ics: mock.MagicMock,
+    ) -> None:
         result = akonadi_bridge.fetch_events("2026-12-01", "2026-12-31")
         self.assertFalse(result["available"])
         self.assertEqual(result["calendars"], [])
         self.assertEqual(result["events"], [])
         self.assertIn("akonadi-calendar-tools", result["reason"])
 
+    @mock.patch("akonadi_bridge.discover_local_ics_files", return_value=[])
+    @mock.patch("akonadi_bridge.fetch_events_from_akonadi_db", return_value=None)
     @mock.patch("akonadi_bridge.shutil.which", return_value=None)
-    def test_cli_outputs_valid_json_when_missing(self, _mock_which: mock.MagicMock) -> None:
+    def test_cli_outputs_valid_json_when_missing(
+        self,
+        _mock_which: mock.MagicMock,
+        _mock_db: mock.MagicMock,
+        _mock_ics: mock.MagicMock,
+    ) -> None:
         buf = io.StringIO()
         with mock.patch("sys.stdout", buf):
-            rc = akonadi_bridge.main(["--events", "--start", "2026-12-01", "--end", "2026-12-31"])
+            rc = akonadi_bridge.main(["--events", "--start", "2026-12-01", " --end".strip(), "2026-12-31"])
         self.assertEqual(rc, 0)
         parsed = json.loads(buf.getvalue())
         self.assertFalse(parsed["available"])
         self.assertEqual(parsed["events"], [])
+
+
+class TestAkonadiDbParsing(unittest.TestCase):
+    def test_parse_entity_display_and_color(self) -> None:
+        self.assertEqual(
+            akonadi_bridge.parse_entity_display('("Personal Calendar" "office-calendar" "" ())', "fallback"),
+            "Personal Calendar",
+        )
+        self.assertEqual(
+            akonadi_bridge.parse_entity_display('("" "view-calendar-birthday" "" ())', "Birthdays & Anniversaries"),
+            "Birthdays & Anniversaries",
+        )
+        self.assertEqual(akonadi_bridge.normalize_hex_color("#ff1967d2", "27"), "#1967d2")
+        self.assertEqual(akonadi_bridge.normalize_hex_color("#ABCDEF", "27"), "#abcdef")
+
+    def test_direct_akonadi_db_query_and_filtering(self) -> None:
+        ics_event = "\n".join(
+            [
+                "BEGIN:VCALENDAR",
+                "VERSION:2.0",
+                "BEGIN:VEVENT",
+                "UID:ev-db-1",
+                "SUMMARY:🏟⚽ Real Madrid vs Osasuna",
+                "LOCATION:Santiago Bernabéu",
+                "DESCRIPTION:La Liga",
+                "DTSTART:20261213T180000",
+                "DTEND:20261213T200000",
+                "END:VEVENT",
+                "END:VCALENDAR",
+            ]
+        )
+        cal_row_hex = '("Real Madrid Calendar" "view-calendar" "" ())'.encode("utf-8").hex()
+        cal_list_stdout = f"28\tmalek0002@gmail.com\t\t#ff9a9cff\n29\treal\t{cal_row_hex}\t#ffcabdbf\n"
+        events_stdout = f"29\t0\t{ics_event.encode('utf-8').hex()}\n"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            sock_file = tmp_path / "mysql.socket"
+            sock_file.touch()
+            cfg_file = tmp_path / "akonadiserverrc"
+            cfg_file.write_text(
+                f"[%General]\nDriver=QMYSQL\n\n[QMYSQL]\nName=akonadi\nOptions=\"UNIX_SOCKET={sock_file}\"\n",
+                encoding="utf-8",
+            )
+
+            def fake_mysql(_cfg: dict[str, str], sql: str, timeout: int = 10) -> tuple[bool, str, str]:
+                if "FROM collectiontable" in sql:
+                    return True, cal_list_stdout, ""
+                self.assertIn("p.collectionId IN (29)", sql)
+                return True, events_stdout, ""
+
+            with mock.patch("akonadi_bridge._run_mysql_query", side_effect=fake_mysql):
+                result = akonadi_bridge.fetch_events_from_akonadi_db(
+                    dt.date(2026, 12, 1),
+                    dt.date(2026, 12, 31),
+                    calendar_filter=["29"],
+                    config_path=cfg_file,
+                )
+
+        assert result is not None
+        self.assertTrue(result["available"])
+        self.assertEqual(result["backend"], "akonadi-db")
+        self.assertEqual(len(result["calendars"]), 2)
+        self.assertEqual(result["calendars"][1]["name"], "Real Madrid Calendar")
+        self.assertEqual(result["calendars"][1]["color"], "#cabdbf")
+        self.assertEqual(len(result["events"]), 1)
+        self.assertEqual(result["events"][0]["title"], "🏟⚽ Real Madrid vs Osasuna")
+        self.assertEqual(result["events"][0]["location"], "Santiago Bernabéu")
+        self.assertEqual(result["events"][0]["calendarName"], "Real Madrid Calendar")
+
+
+class TestIcsAndRruleParsing(unittest.TestCase):
+    def test_ics_skips_valarm_vtimezone_and_handles_folding_and_tz(self) -> None:
+        ics = "\r\n".join(
+            [
+                "BEGIN:VCALENDAR",
+                "VERSION:2.0",
+                "BEGIN:VTIMEZONE",
+                "TZID:Africa/Cairo",
+                "BEGIN:STANDARD",
+                "DTSTART:19701001T030000",
+                "RRULE:FREQ=YEARLY;BYMONTH=1",
+                "END:STANDARD",
+                "END:VTIMEZONE",
+                "BEGIN:VEVENT",
+                "UID:ev-fold",
+                "SUMMARY:Folded\\, Title",
+                "DESCRIPTION:Line 1\\nLine",
+                " 2 continued",
+                "LOCATION:Room 101",
+                "DTSTART;TZID=Africa/Cairo:20261208T120000",
+                "DURATION:PT1H30M",
+                "BEGIN:VALARM",
+                "ACTION:DISPLAY",
+                "DESCRIPTION:Alarm text should not overwrite event description",
+                "TRIGGER:-PT15M",
+                "END:VALARM",
+                "END:VEVENT",
+                "BEGIN:VEVENT",
+                "UID:ev-cancelled",
+                "STATUS:CANCELLED",
+                "SUMMARY:Cancelled Event",
+                "DTSTART:20261208T150000",
+                "DTEND:20261208T160000",
+                "END:VEVENT",
+                "BEGIN:VEVENT",
+                "UID:ev-allday",
+                "SUMMARY:Conference",
+                "DTSTART;VALUE=DATE:20261210",
+                "DTEND;VALUE=DATE:20261212",
+                "END:VEVENT",
+                "END:VCALENDAR",
+            ]
+        )
+        events = akonadi_bridge.parse_ics_events(
+            ics,
+            dt.date(2026, 12, 1),
+            dt.date(2026, 12, 31),
+            calendar_id="28",
+            calendar_name="Main",
+            color="#9a9cff",
+        )
+        # 1 timed folded event + 2 days (Dec 10, Dec 11) for exclusive DTEND 20261212; cancelled skipped
+        self.assertEqual(len(events), 3)
+        self.assertEqual(events[0]["title"], "Folded, Title")
+        self.assertEqual(events[0]["description"], "Line 1\nLine2 continued")
+        self.assertEqual(events[0]["location"], "Room 101")
+        self.assertFalse(events[0]["isAllDay"])
+        self.assertFalse(events[0]["isRecurring"])
+        self.assertEqual([events[1]["date"], events[2]["date"]], ["2026-12-10", "2026-12-11"])
+        self.assertTrue(events[1]["isAllDay"])
+
+    def test_rrule_yearly_weekly_monthly_and_exdate(self) -> None:
+        ics = "\n".join(
+            [
+                "BEGIN:VCALENDAR",
+                "BEGIN:VEVENT",
+                "UID:bday-1",
+                "SUMMARY:Annual Birthday",
+                "DTSTART;VALUE=DATE:19961220",
+                "DTEND;VALUE=DATE:19961221",
+                "RRULE:FREQ=YEARLY",
+                "END:VEVENT",
+                "BEGIN:VEVENT",
+                "UID:weekly-1",
+                "SUMMARY:Team Sync",
+                "DTSTART:20261201T100000",
+                "DTEND:20261201T103000",
+                "RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20261215T235959",
+                "EXDATE:20261208T100000",
+                "END:VEVENT",
+                "BEGIN:VEVENT",
+                "UID:monthly-1",
+                "SUMMARY:Last Thursday Review",
+                "DTSTART:20261001T140000",
+                "DTEND:20261001T150000",
+                "RRULE:FREQ=MONTHLY;BYDAY=-1TH",
+                "END:VEVENT",
+                "END:VCALENDAR",
+            ]
+        )
+        events = akonadi_bridge.parse_ics_events(
+            ics,
+            dt.date(2026, 12, 1),
+            dt.date(2026, 12, 31),
+        )
+        by_uid: dict[str, list[str]] = {}
+        for ev in events:
+            by_uid.setdefault(ev["uid"], []).append(ev["date"])
+
+        self.assertEqual(by_uid["bday-1"], ["2026-12-20"])
+        # Dec 1 (Tue), Dec 3 (Thu), [Dec 8 excluded], Dec 10 (Thu), Dec 15 (Tue)
+        self.assertEqual(by_uid["weekly-1"], ["2026-12-01", "2026-12-03", "2026-12-10", "2026-12-15"])
+        # Last Thursday of Dec 2026 is Dec 31
+        self.assertEqual(by_uid["monthly-1"], ["2026-12-31"])
+        self.assertTrue(all(ev["isRecurring"] for ev in events))
 
 
 class TestCalendarParsing(unittest.TestCase):
@@ -110,7 +309,6 @@ class TestCsvEventParsing(unittest.TestCase):
             calendar_id="12",
             calendar_name="Conferences",
         )
-        # Exclusive end 2026-12-13 00:00 -> inclusive days 10, 11, 12; clamped to [11, 14] -> 11, 12
         self.assertEqual([e["date"] for e in events], ["2026-12-11", "2026-12-12"])
         self.assertTrue(all(e["isAllDay"] for e in events))
 
@@ -169,12 +367,14 @@ class TestPlainTextFallbackParsing(unittest.TestCase):
 
 
 class TestFetchEventsIntegrationAndErrors(unittest.TestCase):
+    @mock.patch("akonadi_bridge.fetch_events_from_akonadi_db", return_value=None)
     @mock.patch("akonadi_bridge.shutil.which", return_value="/usr/bin/konsolekalendar")
     @mock.patch("akonadi_bridge.subprocess.run")
-    def test_calendar_filtering_and_per_calendar_queries(
+    def test_calendar_filtering_and_per_calendar_queries_konsolekalendar(
         self,
         mock_run: mock.MagicMock,
         _mock_which: mock.MagicMock,
+        _mock_db: mock.MagicMock,
     ) -> None:
         def side_effect(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
             if "--list-calendars" in cmd:
@@ -200,17 +400,42 @@ class TestFetchEventsIntegrationAndErrors(unittest.TestCase):
             calendar_filter=["2"],
         )
         self.assertTrue(result["available"])
+        self.assertEqual(result["backend"], "konsolekalendar")
         self.assertEqual(len(result["calendars"]), 2)
         self.assertEqual(len(result["events"]), 1)
         self.assertEqual(result["events"][0]["calendarId"], "2")
         self.assertEqual(result["events"][0]["calendarName"], "Work")
 
+    @mock.patch("akonadi_bridge.fetch_events_from_akonadi_db", return_value=None)
+    @mock.patch("akonadi_bridge.shutil.which", return_value=None)
+    def test_local_ics_fallback_when_db_and_konsolekalendar_unavailable(
+        self,
+        _mock_which: mock.MagicMock,
+        _mock_db: mock.MagicMock,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ics_path = Path(tmp) / "std.ics"
+            ics_path.write_text(
+                "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:ics-1\nSUMMARY:Local Task\nDTSTART:20261208T160000\nDTEND:20261208T170000\nEND:VEVENT\nEND:VCALENDAR\n",
+                encoding="utf-8",
+            )
+            fake_cals = [{"id": "ics-std", "name": "Personal Calendar", "color": "#3daee9", "path": str(ics_path)}]
+            with mock.patch("akonadi_bridge.discover_local_ics_files", return_value=fake_cals):
+                result = akonadi_bridge.fetch_events("2026-12-01", "2026-12-31")
+
+        self.assertTrue(result["available"])
+        self.assertEqual(result["backend"], "ics-fallback")
+        self.assertEqual(len(result["events"]), 1)
+        self.assertEqual(result["events"][0]["title"], "Local Task")
+
+    @mock.patch("akonadi_bridge.list_calendars_from_akonadi_db", return_value=(False, [], ""))
     @mock.patch("akonadi_bridge.shutil.which", return_value="/usr/bin/konsolekalendar")
     @mock.patch("akonadi_bridge.subprocess.run")
     def test_subprocess_timeout_and_error_handling(
         self,
         mock_run: mock.MagicMock,
         _mock_which: mock.MagicMock,
+        _mock_db: mock.MagicMock,
     ) -> None:
         mock_run.side_effect = subprocess.TimeoutExpired(cmd=["konsolekalendar"], timeout=15)
         result = akonadi_bridge.list_calendars()

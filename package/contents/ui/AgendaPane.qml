@@ -119,8 +119,10 @@ ColumnLayout {
                             }
 
                             Rectangle {
+                                id: calBadgePill
                                 visible: Boolean(itemCard.modelData && itemCard.modelData.calendarName)
-                                Layout.preferredWidth: calNameLabel.implicitWidth + 10
+                                Layout.maximumWidth: Math.max(80, Math.round(itemCard.width * 0.4))
+                                Layout.preferredWidth: Math.min(calNameLabel.implicitWidth + 10, Layout.maximumWidth)
                                 Layout.preferredHeight: calNameLabel.implicitHeight + 4
                                 radius: height / 2
                                 color: Qt.alpha(itemCard.accentColor, 0.22)
@@ -129,7 +131,13 @@ ColumnLayout {
 
                                 PlasmaComponents.Label {
                                     id: calNameLabel
-                                    anchors.centerIn: parent
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.leftMargin: 5
+                                    anchors.rightMargin: 5
+                                    horizontalAlignment: Text.AlignHCenter
+                                    elide: Text.ElideRight
                                     text: itemCard.modelData ? (itemCard.modelData.calendarName || "") : ""
                                     font.pixelSize: Math.round(Kirigami.Theme.smallFont.pixelSize * 0.85)
                                     color: Kirigami.Theme.textColor
@@ -195,3 +203,4 @@ ColumnLayout {
         }
     }
 }
+

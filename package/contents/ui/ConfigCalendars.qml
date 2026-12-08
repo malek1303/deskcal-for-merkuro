@@ -124,10 +124,10 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
             visible: !configCalendars.loading && !configCalendars.bridgeAvailable
             icon.name: "view-calendar-list"
-            text: i18n("Per-calendar filtering requires konsolekalendar")
+            text: i18n("Calendar list unavailable")
             explanation: configCalendars.bridgeReason.length > 0
                 ? configCalendars.bridgeReason
-                : i18n("Install akonadi-calendar-tools to manage individual calendars. All Akonadi events still appear via KDE's native pimevents plugin.")
+                : i18n("Ensure Akonadi is running (akonadictl start) or install akonadi-calendar-tools to manage individual calendars.")
         }
 
         Kirigami.PlaceholderMessage {

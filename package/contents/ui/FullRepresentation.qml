@@ -27,10 +27,13 @@ Item {
     readonly property bool isGridOnly: layoutOrientation === "gridOnly"
     readonly property bool showAgenda: !isGridOnly || expandedAgendaDrawer
 
+    implicitWidth: Math.round(Kirigami.Units.gridUnit * 32 * uiDensity)
+    implicitHeight: Math.round(Kirigami.Units.gridUnit * 28 * uiDensity)
+
     Layout.minimumWidth: Math.round(Kirigami.Units.gridUnit * (isSideLayout ? 34 : 24))
     Layout.minimumHeight: Math.round(Kirigami.Units.gridUnit * (isGridOnly ? 18 : 24))
     Layout.preferredWidth: Math.round(Kirigami.Units.gridUnit * (isSideLayout ? 46 : 32) * uiDensity)
-    Layout.preferredHeight: Math.round(Kirigami.Units.gridUnit * (isSideLayout ? 28 : 34) * uiDensity)
+    Layout.preferredHeight: Math.round(Kirigami.Units.gridUnit * (isSideLayout ? 28 : 28) * uiDensity)
 
     // Subtle theme-aware translucent backdrop when user selects "translucent"
     Rectangle {
@@ -103,3 +106,4 @@ Item {
         }
     }
 }
+

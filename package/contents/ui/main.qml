@@ -13,8 +13,13 @@ import org.kde.plasma.plasmoid
 PlasmoidItem {
     id: root
 
-    switchWidth: Kirigami.Units.gridUnit * 18
-    switchHeight: Kirigami.Units.gridUnit * 16
+    switchWidth: Kirigami.Units.gridUnit * 14
+    switchHeight: Kirigami.Units.gridUnit * 12
+
+    preferredRepresentation: (Plasmoid.formFactor !== PlasmaCore.Types.Horizontal
+                              && Plasmoid.formFactor !== PlasmaCore.Types.Vertical)
+        ? fullRepresentation
+        : compactRepresentation
 
     Plasmoid.backgroundHints: {
         switch (Plasmoid.configuration.backgroundStyle) {
