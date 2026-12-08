@@ -225,9 +225,16 @@ Item {
 
                 eventStore: fullRoot.eventStore
                 density: fullRoot.uiDensity
-                showCloseButton: fullRoot.isGridOnly && fullRoot.expandedAgendaDrawer
+                showCloseButton: !fullRoot.isSideLayout
 
-                onCloseRequested: fullRoot.expandedAgendaDrawer = false
+                onCloseRequested: {
+                    if (fullRoot.expandedAgendaDrawer) {
+                        fullRoot.expandedAgendaDrawer = false;
+                    }
+                    if (fullRoot.showAgendaPane) {
+                        fullRoot.toggleAgendaRequested();
+                    }
+                }
             }
         }
     }

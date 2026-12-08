@@ -83,9 +83,14 @@ Item {
 
             PlasmaComponents.ToolButton {
                 visible: agenda.showCloseButton
-                icon.name: "window-close"
+                implicitWidth: Math.round(20 * agenda.density)
+                implicitHeight: Math.round(20 * agenda.density)
+                icon.name: agenda.compactBottomStrip ? "go-down" : "window-close"
                 display: PlasmaComponents.AbstractButton.IconOnly
-                Accessible.name: i18n("Close Agenda")
+                Accessible.name: agenda.compactBottomStrip ? i18n("Collapse Agenda Strip") : i18n("Close Agenda")
+                PlasmaComponents.ToolTip.visible: hovered
+                PlasmaComponents.ToolTip.delay: Kirigami.Units.toolTipDelay
+                PlasmaComponents.ToolTip.text: agenda.compactBottomStrip ? i18n("Collapse Agenda Strip") : i18n("Close Agenda")
                 onClicked: agenda.closeRequested()
             }
         }
