@@ -140,33 +140,23 @@ Item {
         return startStr + " – " + endStr;
     }
 
+    function visibleMonthBaseDate() {
+        if (calendarBackend.year > 0 && calendarBackend.month > 0) {
+            return new Date(calendarBackend.year, calendarBackend.month - 1, 1);
+        }
+        const base = calendarBackend.displayedDate || todayDate;
+        return new Date(base.getFullYear(), base.getMonth(), 1);
+    }
+
     function visibleGridRange() {
-        const count = calendarBackend.daysModel.rowCount();
-        let minDate = null;
-        let maxDate = null;
-        for (let i = 0; i < count; ++i) {
-            const idx = calendarBackend.daysModel.index(i, 0);
-            const yr = calendarBackend.daysModel.data(idx, Qt.UserRole + 1);
-            const mo = calendarBackend.daysModel.data(idx, Qt.UserRole + 2);
-            const dy = calendarBackend.daysModel.data(idx, Qt.UserRole + 3);
-            if (yr && mo && dy) {
-                const d = new Date(yr, mo - 1, dy);
-                if (!minDate || d < minDate) {
-                    minDate = d;
-                }
-                if (!maxDate || d > maxDate) {
-                    maxDate = d;
-                }
-            }
-        }
-        if (!minDate || !maxDate) {
-            const base = calendarBackend.displayedDate || todayDate;
-            minDate = new Date(base.getFullYear(), base.getMonth(), 1);
-            minDate.setDate(minDate.getDate() - 7);
-            maxDate = new Date(base.getFullYear(), base.getMonth() + 1, 0);
-            maxDate.setDate(maxDate.getDate() + 14);
-        }
+        const firstOfMonth = visibleMonthBaseDate();
+        const minDate = new Date(firstOfMonth);
+        minDate.setDate(firstOfMonth.getDate() - 7);
+        const maxDate = new Date(minDate);
+        maxDate.setDate(minDate.getDate() + 55);
         return {
+            startDate: minDate,
+            endDate: maxDate,
             start: formatDateKey(minDate),
             end: formatDateKey(maxDate)
         };
@@ -174,41 +164,12 @@ Item {
 
     function rebuildPimEvents() {
         const map = {};
-        const count = calendarBackend.daysModel.rowCount();
-        const base = calendarBackend.displayedDate || todayDate;
-
-        // Collect dates across the visible 42-day grid plus +/- 7 day buffer
-        const seenDates = {};
+        const range = visibleGridRange();
         const datesToQuery = [];
-        for (let i = 0; i < count; ++i) {
-            const idx = calendarBackend.daysModel.index(i, 0);
-            const yr = calendarBackend.daysModel.data(idx, Qt.UserRole + 1);
-            const mo = calendarBackend.daysModel.data(idx, Qt.UserRole + 2);
-            const dy = calendarBackend.daysModel.data(idx, Qt.UserRole + 3);
-            if (yr && mo && dy) {
-                const d = new Date(yr, mo - 1, dy);
-                const k = formatDateKey(d);
-                if (!seenDates[k]) {
-                    seenDates[k] = true;
-                    datesToQuery.push(d);
-                }
-            }
-        }
-
-        // Fallback if model role indices are not yet populated
-        if (datesToQuery.length === 0) {
-            const firstOfMonth = new Date(base.getFullYear(), base.getMonth(), 1);
-            const startGrid = new Date(firstOfMonth);
-            startGrid.setDate(firstOfMonth.getDate() - 7);
-            for (let offset = 0; offset < 49; ++offset) {
-                const d = new Date(startGrid);
-                d.setDate(startGrid.getDate() + offset);
-                const k = formatDateKey(d);
-                if (!seenDates[k]) {
-                    seenDates[k] = true;
-                    datesToQuery.push(d);
-                }
-            }
+        for (let offset = 0; offset < 56; ++offset) {
+            const d = new Date(range.startDate);
+            d.setDate(range.startDate.getDate() + offset);
+            datesToQuery.push(d);
         }
 
         for (let i = 0; i < datesToQuery.length; ++i) {
@@ -320,18 +281,10 @@ Item {
     }
 
     function fetchBridgeEvents() {
-        const base = calendarBackend.displayedDate || todayDate;
-        const rangeStart = new Date(base.getFullYear(), base.getMonth(), 1);
-        rangeStart.setDate(rangeStart.getDate() - 7);
-        const rangeEnd = new Date(base.getFullYear(), base.getMonth() + 1, 0);
-        rangeEnd.setDate(rangeEnd.getDate() + 14);
-
-        const startStr = formatDateKey(rangeStart);
-        const endStr = formatDateKey(rangeEnd);
-
+        const range = visibleGridRange();
         const cmd = "python3 " + shellQuote(bridgeScriptPath)
-            + " --events --start " + shellQuote(startStr)
-            + " --end " + shellQuote(endStr);
+            + " --events --start " + shellQuote(range.start)
+            + " --end " + shellQuote(range.end);
 
         loading = true;
         bridgeSource.connectSource(cmd);
