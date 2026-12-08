@@ -98,7 +98,7 @@ class TestAkonadiDbParsing(unittest.TestCase):
             ]
         )
         cal_row_hex = '("Real Madrid Calendar" "view-calendar" "" ())'.encode("utf-8").hex()
-        cal_list_stdout = f"28\tmalek0002@gmail.com\t\t#ff9a9cff\n29\treal\t{cal_row_hex}\t#ffcabdbf\n"
+        cal_list_stdout = f"28\tuser@example.com\t\t#ff9a9cff\n29\treal\t{cal_row_hex}\t#ffcabdbf\n"
         events_stdout = f"29\t0\t{ics_event.encode('utf-8').hex()}\n"
 
         with tempfile.TemporaryDirectory() as tmp:
