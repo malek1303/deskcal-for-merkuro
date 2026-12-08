@@ -45,6 +45,10 @@
       <label>UI density scale factor</label>
       <default>1.0</default>
     </entry>
+    <entry name="showAgendaPane" type="Bool">
+      <label>Show the selected day agenda strip</label>
+      <default>true</default>
+    </entry>
   </group>
 
   <group name="Calendars">

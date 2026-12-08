@@ -15,13 +15,17 @@ RowLayout {
 
     required property EventStore eventStore
     property real density: 1.0
+    property bool agendaVisible: true
 
-    spacing: Math.round(Kirigami.Units.smallSpacing * density)
+    signal toggleAgendaRequested()
+
+    Layout.maximumHeight: Math.round(30 * density)
+    spacing: Math.max(2, Math.round(Kirigami.Units.smallSpacing * 0.75 * density))
 
     Kirigami.Heading {
         id: monthYearHeading
         Layout.fillWidth: true
-        level: 3
+        level: 4
         type: Kirigami.Heading.Type.Primary
         text: header.eventStore.monthName + " " + header.eventStore.year
         elide: Text.ElideRight
@@ -29,13 +33,14 @@ RowLayout {
     }
 
     PlasmaComponents.BusyIndicator {
-        Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-        Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+        Layout.preferredWidth: Kirigami.Units.iconSizes.small
+        Layout.preferredHeight: Kirigami.Units.iconSizes.small
         running: header.eventStore.loading
         visible: header.eventStore.loading
     }
 
     PlasmaComponents.ToolButton {
+        implicitHeight: Math.round(26 * header.density)
         icon.name: "go-previous"
         display: PlasmaComponents.AbstractButton.IconOnly
         Accessible.name: i18n("Previous Month")
@@ -46,6 +51,7 @@ RowLayout {
     }
 
     PlasmaComponents.ToolButton {
+        implicitHeight: Math.round(26 * header.density)
         icon.name: "go-jump-today"
         text: i18n("Today")
         display: PlasmaComponents.AbstractButton.TextBesideIcon
@@ -57,6 +63,7 @@ RowLayout {
     }
 
     PlasmaComponents.ToolButton {
+        implicitHeight: Math.round(26 * header.density)
         icon.name: "go-next"
         display: PlasmaComponents.AbstractButton.IconOnly
         Accessible.name: i18n("Next Month")
@@ -67,6 +74,20 @@ RowLayout {
     }
 
     PlasmaComponents.ToolButton {
+        implicitHeight: Math.round(26 * header.density)
+        icon.name: "view-list-details"
+        checkable: true
+        checked: header.agendaVisible
+        display: PlasmaComponents.AbstractButton.IconOnly
+        Accessible.name: header.agendaVisible ? i18n("Hide Agenda Strip") : i18n("Show Agenda Strip")
+        PlasmaComponents.ToolTip.visible: hovered
+        PlasmaComponents.ToolTip.delay: Kirigami.Units.toolTipDelay
+        PlasmaComponents.ToolTip.text: header.agendaVisible ? i18n("Hide Agenda Strip") : i18n("Show Agenda Strip")
+        onClicked: header.toggleAgendaRequested()
+    }
+
+    PlasmaComponents.ToolButton {
+        implicitHeight: Math.round(26 * header.density)
         icon.name: "view-refresh"
         display: PlasmaComponents.AbstractButton.IconOnly
         Accessible.name: i18n("Refresh Events")
@@ -77,9 +98,12 @@ RowLayout {
     }
 
     PlasmaComponents.ToolButton {
+        implicitHeight: Math.round(26 * header.density)
         icon.name: "view-calendar"
         text: i18n("Open Merkuro")
-        display: width > Kirigami.Units.gridUnit * 8 ? PlasmaComponents.AbstractButton.TextBesideIcon : PlasmaComponents.AbstractButton.IconOnly
+        display: header.width > Kirigami.Units.gridUnit * 28
+            ? PlasmaComponents.AbstractButton.TextBesideIcon
+            : PlasmaComponents.AbstractButton.IconOnly
         Accessible.name: i18n("Open Merkuro Calendar")
         PlasmaComponents.ToolTip.visible: hovered
         PlasmaComponents.ToolTip.delay: Kirigami.Units.toolTipDelay

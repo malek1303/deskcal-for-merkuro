@@ -20,18 +20,21 @@ Item {
     property real uiDensity: 1.0
     property bool showWeekNumbers: false
     property string doubleClickAction: "openMerkuro"
+    property bool showAgendaPane: true
 
     property bool expandedAgendaDrawer: false
 
+    signal toggleAgendaRequested()
+
     readonly property bool isSideLayout: layoutOrientation === "side"
     readonly property bool isGridOnly: layoutOrientation === "gridOnly"
-    readonly property bool showAgenda: !isGridOnly || expandedAgendaDrawer
+    readonly property bool showAgenda: (!isGridOnly && showAgendaPane) || expandedAgendaDrawer
 
-    implicitWidth: Math.round(Kirigami.Units.gridUnit * 44 * uiDensity)
-    implicitHeight: Math.round(Kirigami.Units.gridUnit * 32 * uiDensity)
+    implicitWidth: Math.round(Kirigami.Units.gridUnit * 34 * uiDensity)
+    implicitHeight: Math.round(Kirigami.Units.gridUnit * 25 * uiDensity)
 
-    Layout.minimumWidth: Math.round(Kirigami.Units.gridUnit * (isSideLayout ? 36 : 28))
-    Layout.minimumHeight: Math.round(Kirigami.Units.gridUnit * (isGridOnly ? 20 : 24))
+    Layout.minimumWidth: Math.round(Kirigami.Units.gridUnit * (isSideLayout ? 30 : 24))
+    Layout.minimumHeight: Math.round(Kirigami.Units.gridUnit * (showAgenda ? 20 : 16))
     Layout.preferredWidth: implicitWidth
     Layout.preferredHeight: implicitHeight
 
@@ -45,13 +48,15 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Math.round(Kirigami.Units.smallSpacing * 1.5 * fullRoot.uiDensity)
-        spacing: Math.round(Kirigami.Units.smallSpacing * 1.25 * fullRoot.uiDensity)
+        anchors.margins: Math.round(Kirigami.Units.smallSpacing * fullRoot.uiDensity)
+        spacing: Math.max(3, Math.round(Kirigami.Units.smallSpacing * 0.85 * fullRoot.uiDensity))
 
         CalendarHeader {
             Layout.fillWidth: true
             eventStore: fullRoot.eventStore
             density: fullRoot.uiDensity
+            agendaVisible: fullRoot.showAgenda
+            onToggleAgendaRequested: fullRoot.toggleAgendaRequested()
         }
 
         GridLayout {
@@ -59,14 +64,15 @@ Item {
             Layout.fillHeight: true
             columns: fullRoot.isSideLayout && fullRoot.showAgenda ? 3 : 1
             rows: fullRoot.isSideLayout && fullRoot.showAgenda ? 1 : (fullRoot.showAgenda ? 3 : 1)
-            columnSpacing: Math.round(Kirigami.Units.smallSpacing * 1.5 * fullRoot.uiDensity)
-            rowSpacing: Math.round(Kirigami.Units.smallSpacing * fullRoot.uiDensity)
+            columnSpacing: Math.round(Kirigami.Units.smallSpacing * 1.25 * fullRoot.uiDensity)
+            rowSpacing: Math.max(3, Math.round(Kirigami.Units.smallSpacing * 0.75 * fullRoot.uiDensity))
 
             MonthGrid {
+                z: 1
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredWidth: fullRoot.isSideLayout && fullRoot.showAgenda ? 720 : 1000
-                Layout.preferredHeight: 1000
+                Layout.preferredWidth: fullRoot.isSideLayout && fullRoot.showAgenda ? 720 : -1
+                Layout.preferredHeight: -1
 
                 eventStore: fullRoot.eventStore
                 showWeekNumbers: fullRoot.showWeekNumbers
@@ -83,6 +89,7 @@ Item {
             }
 
             Rectangle {
+                z: 2
                 visible: fullRoot.showAgenda
                 Layout.fillWidth: !fullRoot.isSideLayout
                 Layout.fillHeight: fullRoot.isSideLayout
@@ -93,19 +100,20 @@ Item {
 
             AgendaPane {
                 id: agendaPane
+                z: 2
                 visible: fullRoot.showAgenda
                 compactBottomStrip: !fullRoot.isSideLayout
 
                 Layout.fillWidth: true
                 Layout.fillHeight: fullRoot.isSideLayout
-                Layout.preferredWidth: fullRoot.isSideLayout ? 280 : 1000
+                Layout.preferredWidth: fullRoot.isSideLayout ? 280 : -1
                 Layout.minimumWidth: fullRoot.isSideLayout ? Math.round(Kirigami.Units.gridUnit * 12) : 0
                 Layout.preferredHeight: fullRoot.isSideLayout
-                    ? 1000
-                    : Math.min(agendaPane.desiredHeight, Math.round(Kirigami.Units.gridUnit * 7 * fullRoot.uiDensity))
+                    ? -1
+                    : Math.min(agendaPane.desiredHeight, Math.round(Kirigami.Units.gridUnit * 5.5 * fullRoot.uiDensity))
                 Layout.maximumHeight: fullRoot.isSideLayout
                     ? 100000
-                    : Math.round(Kirigami.Units.gridUnit * 8 * fullRoot.uiDensity)
+                    : Math.round(Kirigami.Units.gridUnit * 5.5 * fullRoot.uiDensity)
 
                 eventStore: fullRoot.eventStore
                 density: fullRoot.uiDensity

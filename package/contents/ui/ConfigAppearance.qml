@@ -19,6 +19,7 @@ KCM.SimpleKCM {
     property alias cfg_eventIndicatorStyle: indicatorCombo.selectedValue
     property alias cfg_maxVisibleEvents: maxEventsSpinBox.value
     property alias cfg_uiDensity: densitySlider.value
+    property alias cfg_showAgendaPane: showAgendaCheck.checked
 
     Kirigami.FormLayout {
         PlasmaComponents.ComboBox {
@@ -124,6 +125,12 @@ KCM.SimpleKCM {
                 Layout.minimumWidth: Kirigami.Units.gridUnit * 3
                 text: Math.round(densitySlider.value * 100) + "%"
             }
+        }
+
+        PlasmaComponents.CheckBox {
+            id: showAgendaCheck
+            Kirigami.FormData.label: i18n("Agenda pane:")
+            text: i18n("Show selected day agenda strip")
         }
     }
 }

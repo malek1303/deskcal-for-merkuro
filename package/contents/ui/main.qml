@@ -54,5 +54,15 @@ PlasmoidItem {
         uiDensity: Plasmoid.configuration.uiDensity
         showWeekNumbers: Plasmoid.configuration.showWeekNumbers
         doubleClickAction: Plasmoid.configuration.doubleClickAction
+        showAgendaPane: Plasmoid.configuration.showAgendaPane
+
+        onToggleAgendaRequested: {
+            if (Plasmoid.configuration.layoutOrientation === "gridOnly") {
+                Plasmoid.configuration.layoutOrientation = "below";
+                Plasmoid.configuration.showAgendaPane = true;
+            } else {
+                Plasmoid.configuration.showAgendaPane = !Plasmoid.configuration.showAgendaPane;
+            }
+        }
     }
 }
