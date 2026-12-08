@@ -9,6 +9,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents
+import org.kde.plasma.core as PlasmaCore
 
 Rectangle {
     id: cell
@@ -78,7 +79,7 @@ Rectangle {
         if (isSelected) {
             return Qt.alpha(Kirigami.Theme.highlightColor, 0.12);
         }
-        if (mouseArea.containsMouse) {
+        if (cellHover.hovered) {
             return Qt.alpha(Kirigami.Theme.textColor, 0.05);
         }
         if (!isCurrentMonth) {
@@ -93,11 +94,27 @@ Rectangle {
         }
     }
 
-    PlasmaComponents.ToolTip.visible: mouseArea.containsMouse && cell.eventCount > 0
-    PlasmaComponents.ToolTip.delay: Kirigami.Units.toolTipDelay
-    PlasmaComponents.ToolTip.text: (mouseArea.containsMouse && cell.eventCount > 0)
-        ? cell.buildTooltipText()
-        : ""
+    HoverHandler {
+        id: cellHover
+    }
+
+    TapHandler {
+        id: cellTap
+        acceptedButtons: Qt.LeftButton
+
+        onTapped: {
+            cell.eventStore.selectDate(cell.cellDate);
+            cell.dayClicked(cell.cellDate);
+        }
+
+        onDoubleTapped: {
+            cell.eventStore.selectDate(cell.cellDate);
+            cell.dayDoubleClicked(cell.cellDate);
+            if (cell.doubleClickAction === "openMerkuro") {
+                cell.eventStore.openMerkuro();
+            }
+        }
+    }
 
     function eventColorFor(ev) {
         if (ev && ev.color && String(ev.color).length > 0) {
@@ -106,15 +123,51 @@ Rectangle {
         return Kirigami.Theme.highlightColor;
     }
 
-    function buildTooltipText() {
-        const lines = [cellDate.toLocaleDateString(Qt.locale(), Locale.LongFormat)];
+    function formatDescriptionExcerpt(rawDesc) {
+        if (!rawDesc) {
+            return "";
+        }
+        const cleaned = String(rawDesc)
+            .split(/\r?\n/)
+            .map(line => line.trim())
+            .filter(line => line.length > 0)
+            .slice(0, 2)
+            .join(" ");
+        if (cleaned.length <= 160) {
+            return cleaned;
+        }
+        return cleaned.slice(0, 157).trim() + "…";
+    }
+
+    function buildEventTooltipSubText(ev) {
+        if (!ev) {
+            return "";
+        }
+        const dateStr = cellDate.toLocaleDateString(Qt.locale(), Locale.LongFormat);
+        const timeRange = eventStore.formatTimeRange(ev) || i18n("All day");
+        const lines = [dateStr + " · " + timeRange];
+        if (ev.calendarName) {
+            lines.push(i18n("Calendar: %1", ev.calendarName));
+        }
+        if (ev.location) {
+            lines.push(i18n("Location: %1", ev.location));
+        }
+        const excerpt = formatDescriptionExcerpt(ev.description);
+        if (excerpt.length > 0) {
+            lines.push(excerpt);
+        }
+        return lines.join("\n");
+    }
+
+    function buildOverflowTooltipSubText() {
+        const lines = [];
         for (let i = 0; i < dayEvents.length; ++i) {
             const ev = dayEvents[i];
             if (!ev) {
                 continue;
             }
-            const timeRange = eventStore.formatTimeRange(ev);
-            let line = "• " + (timeRange ? (timeRange + "  ") : "") + ev.title;
+            const timeRange = eventStore.formatTimeRange(ev) || i18n("All day");
+            let line = "• " + timeRange + "  " + ev.title;
             if (ev.location) {
                 line += " (" + ev.location + ")";
             }
@@ -212,13 +265,28 @@ Rectangle {
                 }
             }
 
-            // Subtle +N overflow label
+            // Subtle +N overflow label with hover tooltip listing all day events
             PlasmaComponents.Label {
                 visible: cell.overflowCount > 0 && cell.eventIndicatorStyle !== "badge"
+                leftPadding: 2
+                rightPadding: 1
                 text: "+" + cell.overflowCount
                 font.pixelSize: 9
                 font.weight: Font.Medium
-                color: Kirigami.Theme.disabledTextColor
+                color: overflowToolTip.containsMouse
+                    ? Kirigami.Theme.textColor
+                    : Kirigami.Theme.disabledTextColor
+
+                PlasmaCore.ToolTipArea {
+                    id: overflowToolTip
+                    anchors.fill: parent
+                    active: cell.overflowCount > 0 && cell.eventIndicatorStyle !== "badge"
+                    interactive: false
+                    hideOnClick: true
+                    textFormat: Text.PlainText
+                    mainText: cell.cellDate.toLocaleDateString(Qt.locale(), Locale.LongFormat)
+                    subText: cell.overflowCount > 0 ? cell.buildOverflowTooltipSubText() : ""
+                }
             }
         }
 
@@ -253,9 +321,11 @@ Rectangle {
                             : cell.pillHeight
                         clip: true
                         radius: 3
+                        border.width: pillToolTip.containsMouse ? 1 : 0
+                        border.color: Qt.alpha(cell.eventColorFor(pillDelegate.ev), 0.55)
                         color: Qt.alpha(
                             cell.eventColorFor(pillDelegate.ev),
-                            mouseArea.containsMouse ? 0.30 : 0.22
+                            pillToolTip.containsMouse ? 0.36 : 0.22
                         )
 
                         Behavior on color {
@@ -294,6 +364,17 @@ Rectangle {
                                 : Math.max(8.5, Math.min(10, Math.floor(cell.pillHeight - 3)))
                             color: Kirigami.Theme.textColor
                         }
+
+                        PlasmaCore.ToolTipArea {
+                            id: pillToolTip
+                            anchors.fill: parent
+                            active: Boolean(pillDelegate.ev)
+                            interactive: false
+                            hideOnClick: true
+                            textFormat: Text.PlainText
+                            mainText: pillDelegate.ev ? pillDelegate.ev.title : ""
+                            subText: pillDelegate.ev ? cell.buildEventTooltipSubText(pillDelegate.ev) : ""
+                        }
                     }
                 }
             }
@@ -324,26 +405,6 @@ Rectangle {
         Item {
             visible: !eventsArea.visible
             Layout.fillHeight: true
-        }
-    }
-
-    MouseArea {
-        id: mouseArea
-        anchors.fill: parent
-        hoverEnabled: true
-        acceptedButtons: Qt.LeftButton
-
-        onClicked: {
-            cell.eventStore.selectDate(cell.cellDate);
-            cell.dayClicked(cell.cellDate);
-        }
-
-        onDoubleClicked: {
-            cell.eventStore.selectDate(cell.cellDate);
-            cell.dayDoubleClicked(cell.cellDate);
-            if (cell.doubleClickAction === "openMerkuro") {
-                cell.eventStore.openMerkuro();
-            }
         }
     }
 }
