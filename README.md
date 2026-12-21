@@ -140,8 +140,9 @@ make uninstall
 
 ```text
 deskcal-for-merkuro/
+├── CHANGELOG.md                             # Version history & release notes
 ├── LICENSE
-├── Makefile                                 # install, dev, update, test, lint, preview, uninstall
+├── Makefile                                 # install, dev, update, test, lint, preview, package, uninstall
 ├── README.md
 ├── setup.sh                                 # Dependency check, Akonadi start, install/--dev
 ├── update.sh                                # Git pull, unittest, kpackagetool6 --upgrade, reload
@@ -202,4 +203,4 @@ Feel free to fork this repository or submit a pull request for whatever addition
 
 ## License
 
-Licensed under the [GPL-3.0-or-later](LICENSE).
+Licensed under the [GPL-3.0-or-later](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
