@@ -346,6 +346,7 @@ def fetch_events_from_akonadi_db(
         return {
             "available": True,
             "backend": "akonadi-db",
+            "akonadiPending": False,
             "calendars": calendars,
             "events": [],
         }
@@ -445,6 +446,7 @@ def fetch_events_from_akonadi_db(
     result: dict[str, Any] = {
         "available": True,
         "backend": "akonadi-db",
+        "akonadiPending": False,
         "calendars": calendars,
         "events": all_events,
     }
@@ -1421,18 +1423,40 @@ def discover_local_ics_files() -> list[dict[str, str]]:
 # Public Entry Points
 # ---------------------------------------------------------------------------
 
-def list_calendars() -> dict[str, Any]:
+def ensure_akonadi_started() -> bool:
+    """Trigger `akonadictl start` non-blockingly if Akonadi is not running yet."""
+    akonadictl = shutil.which("akonadictl")
+    if not akonadictl:
+        return False
+    try:
+        subprocess.Popen(
+            [akonadictl, "start"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        return True
+    except OSError:
+        return False
+
+
+def list_calendars(ensure_akonadi: bool = False) -> dict[str, Any]:
     """List Akonadi calendars via DB -> konsolekalendar -> local .ics fallback."""
+    akonadi_configured = read_akonadi_db_config() is not None
     avail_db, db_cals, db_err = list_calendars_from_akonadi_db()
     if avail_db:
         out: dict[str, Any] = {
             "available": True,
             "backend": "akonadi-db",
+            "akonadiPending": False,
             "calendars": db_cals,
         }
         if db_err:
             out["error"] = db_err
         return out
+
+    if akonadi_configured and ensure_akonadi:
+        ensure_akonadi_started()
 
     if shutil.which("konsolekalendar"):
         rc, stdout, stderr = run_konsolekalendar(["--list-calendars"])
@@ -1440,12 +1464,14 @@ def list_calendars() -> dict[str, Any]:
             return {
                 "available": True,
                 "backend": "konsolekalendar",
+                "akonadiPending": akonadi_configured,
                 "calendars": [],
                 "error": stderr.strip() or f"konsolekalendar exited with status {rc}",
             }
         return {
             "available": True,
             "backend": "konsolekalendar",
+            "akonadiPending": False,
             "calendars": parse_calendars_output(stdout),
         }
 
@@ -1454,6 +1480,7 @@ def list_calendars() -> dict[str, Any]:
         return {
             "available": True,
             "backend": "ics-fallback",
+            "akonadiPending": akonadi_configured,
             "calendars": [
                 {"id": c["id"], "name": c["name"], "color": c["color"]}
                 for c in local_ics
@@ -1463,6 +1490,7 @@ def list_calendars() -> dict[str, Any]:
     return {
         "available": False,
         "backend": "none",
+        "akonadiPending": akonadi_configured,
         "calendars": [],
         "reason": MISSING_BACKEND_REASON,
     }
@@ -1472,6 +1500,7 @@ def fetch_events(
     start_str: str,
     end_str: str,
     calendar_filter: list[str] | None = None,
+    ensure_akonadi: bool = False,
 ) -> dict[str, Any]:
     """Fetch events for [start_str, end_str] using Akonadi DB -> konsolekalendar -> .ics."""
     req_start = _parse_date(start_str)
@@ -1480,15 +1509,21 @@ def fetch_events(
         return {
             "available": bool(read_akonadi_db_config() or shutil.which("konsolekalendar")),
             "backend": "none",
+            "akonadiPending": False,
             "calendars": [],
             "events": [],
             "error": f"Invalid date range: start={start_str!r}, end={end_str!r}",
         }
 
+    akonadi_configured = read_akonadi_db_config() is not None
+
     # Tier 1: Direct Akonadi DB
     db_result = fetch_events_from_akonadi_db(req_start, req_end, calendar_filter=calendar_filter)
     if db_result is not None:
         return db_result
+
+    if akonadi_configured and ensure_akonadi:
+        ensure_akonadi_started()
 
     # Tier 2: konsolekalendar
     if shutil.which("konsolekalendar"):
@@ -1526,6 +1561,7 @@ def fetch_events(
         result: dict[str, Any] = {
             "available": True,
             "backend": "konsolekalendar",
+            "akonadiPending": bool(akonadi_configured and errors and not all_events),
             "calendars": calendars,
             "events": all_events,
         }
@@ -1559,6 +1595,7 @@ def fetch_events(
         return {
             "available": True,
             "backend": "ics-fallback",
+            "akonadiPending": akonadi_configured,
             "calendars": [
                 {"id": c["id"], "name": c["name"], "color": c["color"]}
                 for c in local_ics
@@ -1569,6 +1606,7 @@ def fetch_events(
     return {
         "available": False,
         "backend": "none",
+        "akonadiPending": akonadi_configured,
         "calendars": [],
         "events": [],
         "reason": MISSING_BACKEND_REASON,
@@ -1597,6 +1635,11 @@ def build_parser() -> argparse.ArgumentParser:
         default="",
         help="Comma-separated list of calendar IDs to include",
     )
+    parser.add_argument(
+        "--ensure-akonadi",
+        action="store_true",
+        help="Start Akonadi asynchronously via akonadictl if configured but not yet running",
+    )
     return parser
 
 
@@ -1605,19 +1648,25 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.list_calendars:
-        payload = list_calendars()
+        payload = list_calendars(ensure_akonadi=args.ensure_akonadi)
     else:
         if not args.start or not args.end:
             payload = {
                 "available": bool(read_akonadi_db_config() or shutil.which("konsolekalendar")),
                 "backend": "none",
+                "akonadiPending": False,
                 "calendars": [],
                 "events": [],
                 "error": "--start and --end are required with --events",
             }
         else:
             cal_ids = [c for c in args.calendars.split(",") if c.strip()] if args.calendars else None
-            payload = fetch_events(args.start, args.end, calendar_filter=cal_ids)
+            payload = fetch_events(
+                args.start,
+                args.end,
+                calendar_filter=cal_ids,
+                ensure_akonadi=args.ensure_akonadi,
+            )
 
     sys.stdout.write(json.dumps(payload, ensure_ascii=False))
     sys.stdout.write("\n")

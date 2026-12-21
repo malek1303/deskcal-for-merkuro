@@ -77,6 +77,13 @@ class TestDayCellLayoutMath(unittest.TestCase):
         self.assertIn("Math.round(580 * uiDensity)", full_repr_qml)
         self.assertIn("Math.round(430 * uiDensity)", full_repr_qml)
 
+    def test_event_store_contains_startup_retry_and_ensure_akonadi(self) -> None:
+        event_store_qml = (UI_DIR / "EventStore.qml").read_text(encoding="utf-8")
+        self.assertIn("startupRetryTimer", event_store_qml)
+        self.assertIn("akonadiPending", event_store_qml)
+        self.assertIn("--ensure-akonadi", event_store_qml)
+        self.assertIn("bridgeDebounceTimer", event_store_qml)
+
 
 if __name__ == "__main__":
     unittest.main()

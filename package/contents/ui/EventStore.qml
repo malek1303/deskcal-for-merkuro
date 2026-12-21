@@ -42,6 +42,14 @@ Item {
     // Bridge status & aggregated event maps
     property bool loading: false
     property bool bridgeAvailable: false
+    property string bridgeBackend: ""
+    property bool akonadiPending: false
+    property bool akonadiStartRequested: false
+    property bool initialDbSyncDone: false
+    property int startupRetryAttempt: 0
+    readonly property var startupRetryDelaysMs: [2000, 3000, 5000, 8000, 12000, 15000, 20000, 30000]
+    property string activeBridgeSource: ""
+    property bool pendingBridgeRefetch: false
     property string bridgeReason: ""
     property string bridgeError: ""
     property var calendars: []
@@ -101,6 +109,8 @@ Item {
     }
 
     function refresh() {
+        startupRetryAttempt = 0;
+        akonadiStartRequested = false;
         calendarBackend.updateData();
         pimRebuildTimer.restart();
         fetchBridgeEvents();
@@ -285,11 +295,25 @@ Item {
     }
 
     function fetchBridgeEvents() {
+        bridgeDebounceTimer.restart();
+    }
+
+    function executeBridgeFetch() {
+        if (activeBridgeSource.length > 0) {
+            pendingBridgeRefetch = true;
+            return;
+        }
         const range = visibleGridRange();
-        const cmd = "python3 " + shellQuote(bridgeScriptPath)
+        let cmd = "python3 " + shellQuote(bridgeScriptPath)
             + " --events --start " + shellQuote(range.start)
             + " --end " + shellQuote(range.end);
 
+        if ((!initialDbSyncDone || akonadiPending) && !akonadiStartRequested) {
+            cmd += " --ensure-akonadi";
+            akonadiStartRequested = true;
+        }
+
+        activeBridgeSource = cmd;
         loading = true;
         bridgeSource.connectSource(cmd);
     }
@@ -346,6 +370,27 @@ Item {
     }
 
     Timer {
+        id: bridgeDebounceTimer
+        interval: 80
+        repeat: false
+        onTriggered: store.executeBridgeFetch()
+    }
+
+    Timer {
+        id: startupRetryTimer
+        interval: 2000
+        repeat: false
+        onTriggered: store.fetchBridgeEvents()
+    }
+
+    Timer {
+        id: postBootSyncTimer
+        interval: 30000
+        repeat: false
+        onTriggered: store.fetchBridgeEvents()
+    }
+
+    Timer {
         id: autoRefreshTimer
         interval: Math.max(1, store.refreshIntervalMinutes) * 60000
         running: store.refreshIntervalMinutes > 0
@@ -374,14 +419,18 @@ Item {
         connectedSources: []
 
         onNewData: (sourceName, data) => {
+            store.activeBridgeSource = "";
             store.loading = false;
             const stdout = data && data["stdout"] ? String(data["stdout"]).trim() : "";
             const stderr = data && data["stderr"] ? String(data["stderr"]).trim() : "";
+            let shouldRetry = false;
 
             if (stdout.length > 0) {
                 try {
                     const parsed = JSON.parse(stdout);
                     store.bridgeAvailable = Boolean(parsed.available);
+                    store.bridgeBackend = parsed.backend ? String(parsed.backend) : "";
+                    store.akonadiPending = Boolean(parsed.akonadiPending);
                     store.bridgeReason = parsed.reason ? String(parsed.reason) : "";
                     store.bridgeError = parsed.error ? String(parsed.error) : "";
                     store.calendars = Array.isArray(parsed.calendars) ? parsed.calendars : [];
@@ -413,17 +462,45 @@ Item {
                             source: "akonadi_bridge"
                         });
                     }
-                    store.bridgeEventsByDate = grouped;
-                    store.mergeAllEvents();
+
+                    // Do not wipe already-loaded events with an empty fallback while Akonadi starts up
+                    if (!store.akonadiPending || evList.length > 0 || Object.keys(store.bridgeEventsByDate).length === 0) {
+                        store.bridgeEventsByDate = grouped;
+                        store.mergeAllEvents();
+                    }
+
+                    if (store.akonadiPending || !store.bridgeAvailable) {
+                        shouldRetry = true;
+                    } else {
+                        startupRetryTimer.stop();
+                        store.startupRetryAttempt = 0;
+                        if (!store.initialDbSyncDone) {
+                            store.initialDbSyncDone = true;
+                            postBootSyncTimer.restart();
+                        }
+                    }
                 } catch (e) {
                     store.bridgeError = "Failed to parse bridge JSON: " + e;
+                    shouldRetry = true;
                 }
-            } else if (stderr.length > 0) {
-                store.bridgeError = stderr;
+            } else {
+                if (stderr.length > 0) {
+                    store.bridgeError = stderr;
+                }
+                shouldRetry = true;
             }
 
             // Always disconnect so subsequent manual or timer refreshes re-execute the script
             bridgeSource.disconnectSource(sourceName);
+
+            if (store.pendingBridgeRefetch) {
+                store.pendingBridgeRefetch = false;
+                bridgeDebounceTimer.restart();
+            } else if (shouldRetry && store.startupRetryAttempt < store.startupRetryDelaysMs.length) {
+                startupRetryTimer.interval = store.startupRetryDelaysMs[store.startupRetryAttempt];
+                store.startupRetryAttempt = store.startupRetryAttempt + 1;
+                startupRetryTimer.restart();
+            }
         }
     }
 

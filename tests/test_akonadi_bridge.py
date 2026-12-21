@@ -20,6 +20,7 @@ import akonadi_bridge  # noqa: E402
 
 
 class TestAkonadiBridgeMissingBackends(unittest.TestCase):
+    @mock.patch("akonadi_bridge.read_akonadi_db_config", return_value=None)
     @mock.patch("akonadi_bridge.discover_local_ics_files", return_value=[])
     @mock.patch("akonadi_bridge.list_calendars_from_akonadi_db", return_value=(False, [], ""))
     @mock.patch("akonadi_bridge.shutil.which", return_value=None)
@@ -28,13 +29,16 @@ class TestAkonadiBridgeMissingBackends(unittest.TestCase):
         _mock_which: mock.MagicMock,
         _mock_db: mock.MagicMock,
         _mock_ics: mock.MagicMock,
+        _mock_cfg: mock.MagicMock,
     ) -> None:
         result = akonadi_bridge.list_calendars()
         self.assertFalse(result["available"])
+        self.assertFalse(result["akonadiPending"])
         self.assertEqual(result["backend"], "none")
         self.assertEqual(result["calendars"], [])
         self.assertIn("Akonadi", result["reason"])
 
+    @mock.patch("akonadi_bridge.read_akonadi_db_config", return_value=None)
     @mock.patch("akonadi_bridge.discover_local_ics_files", return_value=[])
     @mock.patch("akonadi_bridge.fetch_events_from_akonadi_db", return_value=None)
     @mock.patch("akonadi_bridge.shutil.which", return_value=None)
@@ -43,13 +47,16 @@ class TestAkonadiBridgeMissingBackends(unittest.TestCase):
         _mock_which: mock.MagicMock,
         _mock_db: mock.MagicMock,
         _mock_ics: mock.MagicMock,
+        _mock_cfg: mock.MagicMock,
     ) -> None:
         result = akonadi_bridge.fetch_events("2026-12-01", "2026-12-31")
         self.assertFalse(result["available"])
+        self.assertFalse(result["akonadiPending"])
         self.assertEqual(result["calendars"], [])
         self.assertEqual(result["events"], [])
         self.assertIn("akonadi-calendar-tools", result["reason"])
 
+    @mock.patch("akonadi_bridge.read_akonadi_db_config", return_value=None)
     @mock.patch("akonadi_bridge.discover_local_ics_files", return_value=[])
     @mock.patch("akonadi_bridge.fetch_events_from_akonadi_db", return_value=None)
     @mock.patch("akonadi_bridge.shutil.which", return_value=None)
@@ -58,6 +65,7 @@ class TestAkonadiBridgeMissingBackends(unittest.TestCase):
         _mock_which: mock.MagicMock,
         _mock_db: mock.MagicMock,
         _mock_ics: mock.MagicMock,
+        _mock_cfg: mock.MagicMock,
     ) -> None:
         buf = io.StringIO()
         with mock.patch("sys.stdout", buf):
@@ -65,6 +73,7 @@ class TestAkonadiBridgeMissingBackends(unittest.TestCase):
         self.assertEqual(rc, 0)
         parsed = json.loads(buf.getvalue())
         self.assertFalse(parsed["available"])
+        self.assertFalse(parsed["akonadiPending"])
         self.assertEqual(parsed["events"], [])
 
 
@@ -127,6 +136,7 @@ class TestAkonadiDbParsing(unittest.TestCase):
 
         assert result is not None
         self.assertTrue(result["available"])
+        self.assertFalse(result["akonadiPending"])
         self.assertEqual(result["backend"], "akonadi-db")
         self.assertEqual(len(result["calendars"]), 2)
         self.assertEqual(result["calendars"][1]["name"], "Real Madrid Calendar")
@@ -447,6 +457,52 @@ class TestFetchEventsIntegrationAndErrors(unittest.TestCase):
         result = akonadi_bridge.fetch_events("2026-12-31", "2026-12-01")
         self.assertEqual(result["events"], [])
         self.assertIn("Invalid date range", result["error"])
+
+
+class TestColdBootAkonadiPending(unittest.TestCase):
+    def test_ics_fallback_marks_akonadi_pending_when_configured(self) -> None:
+        fake_cfg = {"driver": "QMYSQL", "database": "akonadi", "socket": "/nonexistent/mysql.socket"}
+        with tempfile.TemporaryDirectory() as tmp:
+            ics_path = Path(tmp) / "std.ics"
+            ics_path.write_text("BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n", encoding="utf-8")
+            fake_cals = [{"id": "ics-std", "name": "Personal Calendar", "color": "#3daee9", "path": str(ics_path)}]
+            with (
+                mock.patch("akonadi_bridge.read_akonadi_db_config", return_value=fake_cfg),
+                mock.patch("akonadi_bridge.fetch_events_from_akonadi_db", return_value=None),
+                mock.patch("akonadi_bridge.discover_local_ics_files", return_value=fake_cals),
+                mock.patch("akonadi_bridge.shutil.which", return_value=None),
+            ):
+                result = akonadi_bridge.fetch_events("2026-12-01", "2026-12-31")
+
+        self.assertTrue(result["available"])
+        self.assertEqual(result["backend"], "ics-fallback")
+        self.assertTrue(result["akonadiPending"])
+        self.assertEqual(result["events"], [])
+
+    def test_ensure_akonadi_flag_starts_akonadictl_when_db_not_ready(self) -> None:
+        fake_cfg = {"driver": "QMYSQL", "database": "akonadi", "socket": "/nonexistent/mysql.socket"}
+
+        def fake_which(name: str) -> str | None:
+            return "/usr/bin/akonadictl" if name == "akonadictl" else None
+
+        with (
+            mock.patch("akonadi_bridge.read_akonadi_db_config", return_value=fake_cfg),
+            mock.patch("akonadi_bridge.fetch_events_from_akonadi_db", return_value=None),
+            mock.patch("akonadi_bridge.discover_local_ics_files", return_value=[]),
+            mock.patch("akonadi_bridge.shutil.which", side_effect=fake_which),
+            mock.patch("akonadi_bridge.subprocess.Popen") as mock_popen,
+        ):
+            buf = io.StringIO()
+            with mock.patch("sys.stdout", buf):
+                rc = akonadi_bridge.main(
+                    ["--events", "--start", "2026-12-01", "--end", "2026-12-31", "--ensure-akonadi"]
+                )
+
+        self.assertEqual(rc, 0)
+        parsed = json.loads(buf.getvalue())
+        self.assertTrue(parsed["akonadiPending"])
+        mock_popen.assert_called_once()
+        self.assertEqual(mock_popen.call_args.args[0], ["/usr/bin/akonadictl", "start"])
 
 
 if __name__ == "__main__":

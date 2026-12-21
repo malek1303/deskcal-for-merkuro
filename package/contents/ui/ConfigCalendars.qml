@@ -19,6 +19,8 @@ KCM.SimpleKCM {
 
     property bool loading: false
     property bool bridgeAvailable: false
+    property bool akonadiStartRequested: false
+    property int retryCount: 0
     property string bridgeReason: ""
     property string bridgeError: ""
     property var detectedCalendars: []
@@ -50,11 +52,22 @@ KCM.SimpleKCM {
     function refreshCalendars() {
         loading = true;
         bridgeError = "";
-        const cmd = "python3 " + shellQuote(bridgeScriptPath) + " --list-calendars";
+        let cmd = "python3 " + shellQuote(bridgeScriptPath) + " --list-calendars";
+        if (!akonadiStartRequested) {
+            cmd += " --ensure-akonadi";
+            akonadiStartRequested = true;
+        }
         calendarListSource.connectSource(cmd);
     }
 
     Component.onCompleted: refreshCalendars()
+
+    Timer {
+        id: calRetryTimer
+        interval: 3000
+        repeat: false
+        onTriggered: configCalendars.refreshCalendars()
+    }
 
     Plasma5Support.DataSource {
         id: calendarListSource
@@ -75,6 +88,13 @@ KCM.SimpleKCM {
                     configCalendars.detectedCalendars = Array.isArray(parsed.calendars)
                         ? parsed.calendars
                         : [];
+                    if (parsed.akonadiPending && configCalendars.retryCount < 5) {
+                        configCalendars.retryCount = configCalendars.retryCount + 1;
+                        calRetryTimer.restart();
+                    } else if (!parsed.akonadiPending) {
+                        calRetryTimer.stop();
+                        configCalendars.retryCount = 0;
+                    }
                 } catch (e) {
                     configCalendars.bridgeError = "Failed to parse calendar list: " + e;
                 }
